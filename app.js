@@ -8,9 +8,12 @@ const firebaseConfig = {
   appId: "1:304644236881:web:3b4db07e605ad2fb743a70"
 };
 
-firebase.initializeApp(firebaseConfig);
-const auth = firebase.auth();
-const db = firebase.database();
+let auth = null, db = null;
+try {
+  firebase.initializeApp(firebaseConfig);
+  auth = firebase.auth();
+  db = firebase.database();
+} catch (e) { console.warn("Firebase init:", e); }
 
 const BOTS = [
   { elo: 100, name: "Barnaby", avatar: "😴", tier: 1, depth: 1, blunder: 0.75 },
@@ -638,14 +641,16 @@ function saveProfile() {
 localStorage.setItem("lxc_profile", JSON.stringify(profile));
 document.getElementById("hdrUser").textContent = profile.username + " (" + profile.elo + ")";
 }
-auth.onAuthStateChanged(function (user) {
-if (user) {
-profile.uid = user.uid;
-saveProfile();
-loadFriends();
-listenForInvites();
+if (auth) {
+  auth.onAuthStateChanged(function (user) {
+    if (user) {
+      profile.uid = user.uid;
+      saveProfile();
+      loadFriends();
+      listenForInvites();
+    }
+  });
 }
-});
 saveProfile();
 renderBotList();
 renderBoard();
