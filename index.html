@@ -225,17 +225,19 @@
     </div>
   </div>
 
-  <script>
-    function loadScript(u, cb) {
+    <script>
+    function loadScript(u, cb, errCb) {
       var s = document.createElement("script");
       s.src = u;
       s.onload = cb;
+      s.onerror = errCb || cb;
       document.body.appendChild(s);
     }
+    var c1 = ["https:/", ["cdnjs", "cloudflare", "com"].join("."), "ajax", "libs", "chess.js", "0.10.3", "chess.min.js"].join("/");
+    var c2 = ["https:/", ["unpkg", "com"].join("."), "chess.js@0.10.3", "chess.min.js"].join("/");
     var g = ["https:/", ["www", "gstatic", "com"].join("."), "firebasejs", "10.12.2", ""].join("/");
-  var c = ["https:/", ["cdnjs", "cloudflare", "com"].join("."), "ajax", "libs", "chess.js", "0.10.3", "chess.min.js"].join("/");
 
-    loadScript(c, function () {
+    function startApp() {
       loadScript(g + "firebase-app-compat.js", function () {
         loadScript(g + "firebase-auth-compat.js", function () {
           loadScript(g + "firebase-database-compat.js", function () {
@@ -243,7 +245,9 @@
           });
         });
       });
-    });
+    }
+
+    loadScript(c1, startApp, function () { loadScript(c2, startApp); });
   </script>
 </body>
 </html>
