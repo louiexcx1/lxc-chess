@@ -141,82 +141,113 @@
           <option value="2">Developing (700 – 1200)</option>
           <option value="3">Club & Tactician (1300 – 1800)</option>
           
-Master (1900 – 2400)
-Grandmaster & Engine (2500 – 3000)
+          <option value="4">Master (1900 – 2400)</option>
+          <option value="5">Grandmaster & Engine (2500 – 3000)</option>
+        </select>
+        <div class="bot-list" id="botList"></div>
+        <button class="btn" onclick="startBotGame()" style="margin-top:10px;">▶ Challenge Selected Bot</button>
+      </div>
+    </div>
 
+    <div id="p-trophies" class="page">
+      <div class="card"><h2>🏆 Achievements</h2><div id="achBox"></div></div>
+      <div class="card"><h2>📜 Match Archive</h2><div id="archiveBox" style="font-size:0.85rem;color:#ccc;">No games yet.</div></div>
+    </div>
 
-▶ Challenge Selected Bot
+    <div id="p-settings" class="page">
+      <div class="card">
+        <h2>⚙ Designers & Settings</h2>
+        <label style="font-size:0.82rem;color:#bbb;">Board Theme</label>
+        <select id="selBoard" onchange="applyTheme()">
+          <option value="wood">Classic Wood</option>
+          <option value="green">Chess.com Green</option>
+          <option value="blue">Midnight Blue</option>
+          <option value="ddlc">🌸 DDLC Sakura</option>
+          <option value="custom">🎨 Custom Board Colors</option>
+        </select>
+        <div class="row">
+          <div><label style="font-size:0.75rem;">Light Square</label><input type="color" id="colLight" value="#F0D9B5" onchange="applyTheme()" /></div>
+          <div><label style="font-size:0.75rem;">Dark Square</label><input type="color" id="colDark" value="#B58863" onchange="applyTheme()" /></div>
+        </div>
+        <label style="font-size:0.82rem;color:#bbb;">Piece Set</label>
+        <select id="selPieces" onchange="applyTheme()">
+          <option value="staunton">Sculpted Staunton</option>
+          <option value="ddlc">🌸 DDLC Character Pieces</option>
+          <option value="custom">🎨 Custom Piece Colors</option>
+        </select>
+        <div class="row">
+          <div><label style="font-size:0.75rem;">White Fill</label><input type="color" id="colW" value="#FFF8F0" onchange="applyTheme()" /></div>
+          <div><label style="font-size:0.75rem;">Black Fill</label><input type="color" id="colB" value="#2A2826" onchange="applyTheme()" /></div>
+          <div><label style="font-size:0.75rem;">Accent</label><input type="color" id="colAcc" value="#D75F91" onchange="applyTheme()" /></div>
+        </div>
+        <label style="font-size:0.82rem;color:#bbb;">Game Review Coach</label>
+        <select id="selCoach">
+          <option value="monika">🌸 Coach Monika (Supportive & Clear)</option>
+          <option value="gm">👑 Grandmaster Coach (Strict & Deep)</option>
+          <option value="tactical">⚔ Tactical Trainer (Sharp & Direct)</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:6px;cursor:pointer;">
+          <input type="checkbox" id="chkEval" checked style="width:auto;margin:0;" onchange="updateEvalVisibility()" />
+          <span>Show Eval Bar (Locked in Online Matches)</span>
+        </label>
+      </div>
+    </div>
+  </main>
 
-🏆 Achievements
-📜 Match ArchiveNo games yet.
-⚙ Designers & Settings
-Board Theme
-Classic Wood
-Chess.com Green
-Midnight Blue
-🌸 DDLC Sakura
-🎨 Custom Board Colors
+  <nav>
+    <button id="navPlay" class="active" onclick="goPage('p-play',this)">▶<br>Play</button>
+    <button id="navActiveGame" style="display:none;color:gold;" onclick="goPage('p-game',this)">♟<br>Match</button>
+    <button onclick="goPage('p-bots',this)">🤖<br>Bots</button>
+    <button onclick="goPage('p-trophies',this)">🏆<br>Trophies</button>
+    <button onclick="goPage('p-settings',this)">⚙<br>Settings</button>
+  </nav>
 
+  <div class="modal" id="authModal">
+    <div class="card" style="width:100%;max-width:360px;">
+      <h2>LXC.chess Account</h2>
+      <input id="authUser" placeholder="Username (e.g. Louie)" />
+      <input id="authPass" type="password" placeholder="Password (min 6 chars)" />
+      <div class="row">
+        <button class="btn" onclick="loginUser()">Sign In</button>
+        <button class="btn btn-sec" onclick="registerUser()">Create Account</button>
+      </div>
+      <button class="btn btn-red" onclick="toggleModal('authModal',false)" style="margin:0;">Close</button>
+    </div>
+  </div>
 
-Light Square
-Dark Square
-Piece Set
-Sculpted Staunton
-🌸 DDLC Character Pieces
-🎨 Custom Piece Colors
+  <div class="modal" id="promoModal">
+    <div class="card" style="width:100%;max-width:300px;text-align:center;">
+      <h3>Promote Pawn</h3>
+      <div class="row">
+        <button class="btn" onclick="finishPromo('Q')">♕</button>
+        <button class="btn" onclick="finishPromo('R')">♖</button>
+        <button class="btn" onclick="finishPromo('B')">♗</button>
+        <button class="btn" onclick="finishPromo('N')">♘</button>
+      </div>
+    </div>
+  </div>
 
-
-White Fill
-Black Fill
-Accent
-Game Review Coach
-🌸 Coach Monika (Supportive & Clear)
-👑 Grandmaster Coach (Strict & Deep)
-⚔ Tactical Trainer (Sharp & Direct)
-▶
-Play
-♟
-Match
-🤖
-Bots
-🏆
-Trophies
-⚙
-Settings
-LXC.chess Account
-
-
-
-Sign In
-Create Account
-
-Close
-
-Promote Pawn
-
-♕
-♖
-♗
-♘
-
-
-function loadScript(u, cb, errCb) {
-var s = document.createElement("script");
-s.src = u;
-s.onload = cb;
-s.onerror = errCb || cb;
-document.body.appendChild(s);
-}
-var c1 = ["https:/", ["cdnjs", "cloudflare", "com"].join("."), "ajax", "libs", "chess.js", "0.10.3", "chess.min.js"].join("/");
-var c2 = ["https:/", ["unpkg", "com"].join("."), "chess.js@0.10.3", "chess.min.js"].join("/");
-var g = ["https:/", ["www", "gstatic", "com"].join("."), "firebasejs", "10.12.2", ""].join("/");
-function startApp() {
-loadScript(g + "firebase-app-compat.js", function () {
-loadScript(g + "firebase-auth-compat.js", function () {
-loadScript(g + "firebase-database-compat.js", function () {
-loadScript("app.js");
-});
-});
-});
-}
-loadScript(c1, startApp, function () { loadScript(c2, startApp); });
+  <script>
+    function loadScript(u, cb, errCb) {
+      var s = document.createElement("script");
+      s.src = u;
+      s.onload = cb;
+      s.onerror = errCb || cb;
+      document.body.appendChild(s);
+    }
+    var c1 = ["https:/", ["cdnjs", "cloudflare", "com"].join("."), "ajax", "libs", "chess.js", "0.10.3", "chess.min.js"].join("/");
+    var c2 = ["https:/", ["unpkg", "com"].join("."), "chess.js@0.10.3", "chess.min.js"].join("/");
+    var g = ["https:/", ["www", "gstatic", "com"].join("."), "firebasejs", "10.12.2", ""].join("/");
+    function startApp() {
+      loadScript(g + "firebase-app-compat.js", function () {
+        loadScript(g + "firebase-auth-compat.js", function () {
+          loadScript(g + "firebase-database-compat.js", function () {
+            loadScript("app.js");
+          });
+        });
+      });
+    }
+    loadScript(c1, startApp, function () { loadScript(c2, startApp); });
+  </script>
+</body>
+</html>
