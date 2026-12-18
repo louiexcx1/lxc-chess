@@ -1,7 +1,3 @@
-import { initializeApp } from "https://gstatic.com";
-import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged } from "https://gstatic.com";
-import { getDatabase, ref, set, get, push, onValue, update } from "https://gstatic.com";
-
 const firebaseConfig = {
   apiKey: "AIzaSyDocCZzmfM8iLWFsMhDKWgHeOKYMI1q4ng",
   authDomain: "https://firebaseapp.com",
@@ -12,9 +8,9 @@ const firebaseConfig = {
   appId: "1:304644236881:web:3b4db07e605ad2fb743a70"
 };
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const db = getDatabase(app);
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
 
 // --- 30-BOT LADDER (100 to 3000 ELO) ---
 const BOTS = [
