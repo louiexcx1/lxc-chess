@@ -12,7 +12,6 @@ firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
 const db = firebase.database();
 
-// --- 30-BOT LADDER (100 to 3000 ELO) ---
 const BOTS = [
   { elo: 100, name: "Barnaby", avatar: "😴", tier: 1, depth: 1, blunder: 0.75 },
   { elo: 200, name: "Tilly", avatar: "🎲", tier: 1, depth: 1, blunder: 0.65 },
@@ -66,9 +65,9 @@ const ACHIEVEMENTS = [
 ];
 
 let game = new Chess();
-let selectedBot = BOTS[9]; // Maya 1000
+let selectedBot = BOTS[9];
 let playerColor = "w";
-let mode = "bot"; // "bot" | "local" | "online"
+let mode = "bot";
 let onlineRoomId = null;
 let incomingInvite = null;
 let selectedSq = null;
@@ -81,7 +80,6 @@ let profile = JSON.parse(localStorage.getItem("lxc_profile") || "null") || {
   uid: null, username: "Guest", elo: 1200, defeated: [], achievements: [], archive: []
 };
 
-// --- NAVIGATION & MODALS ---
 window.goPage = (id, btn) => {
   document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
   document.getElementById(id).classList.add("active");
@@ -93,11 +91,9 @@ window.goPage = (id, btn) => {
 };
 window.toggleModal = (id, show) => document.getElementById(id).classList.toggle("open", show);
 
-// --- FAIR-PLAY EVAL LOCK ---
 window.updateEvalVisibility = () => {
   const bar = document.getElementById("evalBar");
   const allowed = document.getElementById("chkEval").checked;
-  // Strictly lock Eval Bar during active Online Friend matches; unlock in Review or Bot/Local
   if (mode === "online" && !reviewMode) {
     bar.classList.add("locked");
   } else {
@@ -105,7 +101,6 @@ window.updateEvalVisibility = () => {
   }
 };
 
-// --- THEMES & DDLC / CUSTOM SVG PIECES ---
 window.setDdlcTheme = () => {
   document.getElementById("selBoard").value = "ddlc";
   document.getElementById("selPieces").value = "ddlc";
@@ -145,18 +140,19 @@ function getPieceSvg(type, color) {
   }
 
   const label = type.toUpperCase();
-  const bow = style === "ddlc" ? `<polygon points="50,48 34,40 37,54" fill="${accent}" stroke="${stroke}" stroke-width="2"/><polygon points="50,48 66,40 63,54" fill="${accent}" stroke="${stroke}" stroke-width="2"/>` : "";
-  return `<svg class="piece" viewBox="0 0 100 100">
-    <ellipse cx="50" cy="88" rx="28" ry="6" fill="rgba(0,0,0,0.28)"/>
-    <path d="M26 84 L74 84 L68 74 L32 74 Z" fill="${fill}" stroke="${stroke}" stroke-width="4"/>
-    <path d="M35 74 L41 44 L59 44 L65 74 Z" fill="${fill}" stroke="${stroke}" stroke-width="4"/>
-    <circle cx="50" cy="30" r="15" fill="${accent}" stroke="${stroke}" stroke-width="4"/>
-    ${bow}
-    <text x="50" y="66" text-anchor="middle" font-size="16" font-weight="900" fill="${stroke}">${label}</text>
-  </svg>`;
+  const bow = style === "ddlc"
+    ? "<polygon points='50,48 34,40 37,54' fill='" + accent + "' stroke='" + stroke + "' stroke-width='2'/><polygon points='50,48 66,40 63,54' fill='" + accent + "' stroke='" + stroke + "' stroke-width='2'/>"
+    : "";
+  return "<svg class='piece' viewBox='0 0 100 100'>" +
+    "<ellipse cx='50' cy='88' rx='28' ry='6' fill='rgba(0,0,0,0.28)'/>" +
+    "<path d='M26 84 L74 84 L68 74 L32 74 Z' fill='" + fill + "' stroke='" + stroke + "' stroke-width='4'/>" +
+    "<path d='M35 74 L41 44 L59 44 L65 74 Z' fill='" + fill + "' stroke='" + stroke + "' stroke-width='4'/>" +
+    "<circle cx='50' cy='30' r='15' fill='" + accent + "' stroke='" + stroke + "' stroke-width='4'/>" +
+    bow +
+    "<text x='50' y='66' text-anchor='middle' font-size='16' font-weight='900' fill='" + stroke + "'>" + label + "</text>" +
+  "</svg>";
 }
 
-// --- BOARD RENDERING & TAP-TO-MOVE ---
 function renderBoard() {
   const boardEl = document.getElementById("board");
   boardEl.innerHTML = "";
@@ -210,33 +206,36 @@ function onSquareTap(sq) {
       return;
     }
   }
+  if (piece && piece.color === game.turn()) {
+    selectedSq = sq;
+  } else {
+    selectedSq = null;
+  }
+  renderBoard();
+}
 
-if (piece && piece.color === game.turn()) {
-selectedSq = sq;
-} else {
-selectedSq = null;
-}
-renderBoard();
-}
 window.finishPromo = (promoPiece) => {
-toggleModal("promoModal", false);
-if (pendingPromo) {
-executeMove({ from: pendingPromo.from, to: pendingPromo.to, promotion: promoPiece.toLowerCase() });
-pendingPromo = null;
-}
+  toggleModal("promoModal", false);
+  if (pendingPromo) {
+    executeMove({ from: pendingPromo.from, to: pendingPromo.to, promotion: promoPiece.toLowerCase() });
+    pendingPromo = null;
+  }
 };
+
 function executeMove(moveObj) {
-const res = game.move(moveObj);
-if (!res) return;
-selectedSq = null;
-updateEvalBar();
-renderBoard();
-if (mode === "online" && onlineRoomId) {
-update(ref(db, rooms/${onlineRoomId}), { fen: game.fen(), lastMove: moveObj, pgn: game.pgn() });
-}
+  const res = game.move(moveObj);
+  if (!res) return;
+  selectedSq = null;
+  updateEvalBar();
+  renderBoard();
+
+  if (mode === "online" && onlineRoomId) {
+    db.ref("rooms/" + onlineRoomId).update({ fen: game.fen(), lastMove: moveObj, pgn: game.pgn() });
+  }
+
 if (checkEndState()) return;
 if (mode === "bot" && game.turn() !== playerColor) {
-document.getElementById("statusTxt").innerText = ${selectedBot.name} is thinking...;
+document.getElementById("statusTxt").innerText = selectedBot.name + " is thinking...";
 setTimeout(() => {
 const aiMove = pickBotMove();
 if (aiMove) game.move(aiMove);
@@ -248,7 +247,6 @@ checkEndState();
 document.getElementById("statusTxt").innerText = game.turn() === "w" ? "White's Turn" : "Black's Turn";
 }
 }
-// --- FAST MINIMAX + QUIESCENCE ENGINE (100 - 3000 ELO) ---
 const VALS = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
 function evalStatic(g) {
 if (g.in_checkmate()) return g.turn() === "w" ? -99999 : 99999;
@@ -343,11 +341,10 @@ renderBotList();
 }
 }
 if (mode === "online") unlockAchievement("online_gg");
-profile.archive.unshift(${new Date().toLocaleDateString()} • ${mode === "bot" ? selectedBot.name : "Match"} • ${msg});
+profile.archive.unshift(new Date().toLocaleDateString() + " • " + (mode === "bot" ? selectedBot.name : "Match") + " • " + msg);
 saveProfile();
 return true;
 }
-// --- GAME MODES & CONTROLS ---
 function setupMatch(newMode) {
 mode = newMode;
 reviewMode = false;
@@ -367,7 +364,7 @@ setTimeout(() => { game.move(pickBotMove()); renderBoard(); }, 300);
 }
 }
 window.startBotGame = () => {
-document.getElementById("topName").innerText = ${selectedBot.avatar} ${selectedBot.name} (${selectedBot.elo});
+document.getElementById("topName").innerText = selectedBot.avatar + " " + selectedBot.name + " (" + selectedBot.elo + ")";
 setupMatch("bot");
 };
 window.startLocal2P = () => {
@@ -389,12 +386,11 @@ window.copyPgn = () => {
 navigator.clipboard.writeText(game.pgn());
 alert("PGN copied to clipboard!");
 };
-// --- POST-GAME REVIEW + COACHES ---
 window.startReview = () => {
 const hist = game.history({ verbose: true });
 if (!hist.length) return;
 reviewMode = true;
-updateEvalVisibility(); // Unlocks eval bar in Review!
+updateEvalVisibility();
 const replay = new Chess();
 reviewFrames = [{ board: replay.board(), note: "Starting Position" }];
 const coach = document.getElementById("selCoach").value;
@@ -411,11 +407,11 @@ else { badge = "!! Great / Best"; goodMoves++; }
 const prefix = coach === "monika" ? "🌸 Monika: " : (coach === "gm" ? "👑 GM: " : "⚔ Coach: ");
 reviewFrames.push({
 board: replay.board(),
-note: ${prefix}Move ${i + 1} (${m.san}) — ${badge} (${swing >= 0 ? "+" : ""}${(swing / 100).toFixed(1)})
+note: prefix + "Move " + (i + 1) + " (" + m.san + ") — " + badge + " (" + (swing >= 0 ? "+" : "") + (swing / 100).toFixed(1) + ")"
 });
 });
 const acc = Math.round((goodMoves / hist.length) * 100);
-document.getElementById("revAccuracy").innerText = Match Accuracy: ${acc}%;
+document.getElementById("revAccuracy").innerText = "Match Accuracy: " + acc + "%";
 document.getElementById("reviewBar").style.display = "block";
 reviewIdx = reviewFrames.length - 1;
 document.getElementById("revNote").innerText = reviewFrames[reviewIdx].note;
@@ -426,16 +422,15 @@ reviewIdx = Math.max(0, Math.min(reviewFrames.length - 1, reviewIdx + dir));
 document.getElementById("revNote").innerText = reviewFrames[reviewIdx].note;
 renderBoard();
 };
-// --- FIREBASE ACCOUNTS, FRIENDS & LIVE CHAT ---
 window.registerUser = async () => {
 const u = document.getElementById("authUser").value.trim();
 const p = document.getElementById("authPass").value;
 if (!u || p.length < 6) return alert("Enter a username and 6+ char password.");
 try {
-const cred = await createUserWithEmailAndPassword(auth, ${u.toLowerCase()}@lxc.chess, p);
+const cred = await auth.createUserWithEmailAndPassword(u.toLowerCase() + "@lxc.chess", p);
 profile.uid = cred.user.uid;
 profile.username = u;
-await set(ref(db, users/${u.toLowerCase()}), { uid: cred.user.uid, username: u, elo: profile.elo, online: true });
+await db.ref("users/" + u.toLowerCase()).set({ uid: cred.user.uid, username: u, elo: profile.elo, online: true });
 saveProfile();
 toggleModal("authModal", false);
 } catch (e) { alert(e.message); }
@@ -444,7 +439,7 @@ window.loginUser = async () => {
 const u = document.getElementById("authUser").value.trim();
 const p = document.getElementById("authPass").value;
 try {
-const cred = await signInWithEmailAndPassword(auth, ${u.toLowerCase()}@lxc.chess, p);
+const cred = await auth.signInWithEmailAndPassword(u.toLowerCase() + "@lxc.chess", p);
 profile.uid = cred.user.uid;
 profile.username = u;
 saveProfile();
@@ -455,40 +450,40 @@ listenForInvites();
 window.addFriend = async () => {
 const f = document.getElementById("txtFriend").value.trim().toLowerCase();
 if (!f || !profile.uid) return alert("Sign in first to add friends!");
-const snap = await get(ref(db, users/${f}));
+const snap = await db.ref("users/" + f).get();
 if (!snap.exists()) return alert("User not found.");
-await set(ref(db, friends/${profile.username.toLowerCase()}/${f}), snap.val().username);
+await db.ref("friends/" + profile.username.toLowerCase() + "/" + f).set(snap.val().username);
 document.getElementById("txtFriend").value = "";
 loadFriends();
 };
 function loadFriends() {
 if (!profile.uid) return;
-onValue(ref(db, friends/${profile.username.toLowerCase()}), snap => {
+db.ref("friends/" + profile.username.toLowerCase()).on("value", snap => {
 const box = document.getElementById("friendsBox");
 box.innerHTML = "";
 const data = snap.val() || {};
 Object.values(data).forEach(fname => {
 const row = document.createElement("div");
 row.className = "bot-row";
-row.innerHTML = <span>🟢 <strong>${fname}</strong></span><button class="btn btn-sm" onclick="challengeFriend('${fname}')">⚔ Challenge</button>;
+row.innerHTML = "🟢 " + fname + "<button class="btn btn-sm" onclick="challengeFriend('" + fname + "')">⚔ Challenge";
 box.appendChild(row);
 });
 });
 }
 window.challengeFriend = async (fname) => {
 const roomId = "room_" + Date.now();
-await set(ref(db, rooms/${roomId}), { fen: new Chess().fen(), white: profile.username, black: fname, chat: {} });
-await set(ref(db, invites/${fname.toLowerCase()}), { from: profile.username, roomId });
+await db.ref("rooms/" + roomId).set({ fen: new Chess().fen(), white: profile.username, black: fname, chat: {} });
+await db.ref("invites/" + fname.toLowerCase()).set({ from: profile.username, roomId });
 joinOnlineRoom(roomId, "w", fname);
 };
 function listenForInvites() {
 if (!profile.uid) return;
-onValue(ref(db, invites/${profile.username.toLowerCase()}), snap => {
+db.ref("invites/" + profile.username.toLowerCase()).on("value", snap => {
 const inv = snap.val();
 const card = document.getElementById("inviteCard");
 if (inv) {
 incomingInvite = inv;
-document.getElementById("inviteTxt").innerText = ${inv.from} challenged you to an Online Match!;
+document.getElementById("inviteTxt").innerText = inv.from + " challenged you to an Online Match!";
 card.style.display = "block";
 } else {
 card.style.display = "none";
@@ -498,19 +493,19 @@ card.style.display = "none";
 window.acceptInvite = async () => {
 if (!incomingInvite) return;
 const { from, roomId } = incomingInvite;
-await set(ref(db, invites/${profile.username.toLowerCase()}), null);
+await db.ref("invites/" + profile.username.toLowerCase()).set(null);
 joinOnlineRoom(roomId, "b", from);
 };
 window.declineInvite = async () => {
-await set(ref(db, invites/${profile.username.toLowerCase()}), null);
+await db.ref("invites/" + profile.username.toLowerCase()).set(null);
 };
 function joinOnlineRoom(roomId, color, oppName) {
 onlineRoomId = roomId;
 setupMatch("online");
 playerColor = color;
-document.getElementById("topName").innerText = 🟢 ${oppName} (Online);
+document.getElementById("topName").innerText = "🟢 " + oppName + " (Online)";
 renderBoard();
-onValue(ref(db, rooms/${roomId}), snap => {
+db.ref("rooms/" + roomId).on("value", snap => {
 const data = snap.val();
 if (!data) return;
 if (data.fen && data.fen !== game.fen()) {
@@ -522,7 +517,7 @@ const chatBox = document.getElementById("chatMsgs");
 chatBox.innerHTML = "";
 Object.values(data.chat || {}).forEach(m => {
 const line = document.createElement("div");
-line.innerHTML = <strong>${m.u}:</strong> ${m.t};
+line.innerHTML = "" + m.u + ": " + m.t;
 chatBox.appendChild(line);
 });
 chatBox.scrollTop = chatBox.scrollHeight;
@@ -533,9 +528,8 @@ const input = document.getElementById("txtChat");
 const text = quickText || input.value.trim();
 if (!text || !onlineRoomId) return;
 input.value = "";
-await push(ref(db, rooms/${onlineRoomId}/chat), { u: profile.username, t: text });
+await db.ref("rooms/" + onlineRoomId + "/chat").push({ u: profile.username, t: text });
 };
-// --- UI INIT ---
 window.renderBotList = () => {
 const tier = document.getElementById("selTier").value;
 const list = document.getElementById("botList");
@@ -543,11 +537,11 @@ list.innerHTML = "";
 BOTS.filter(b => tier === "all" || String(b.tier) === tier).forEach(b => {
 const div = document.createElement("div");
 div.className = "bot-row" + (selectedBot.elo === b.elo ? " sel" : "");
-const beaten = profile.defeated.includes(b.elo) ? <span style="color:var(--green);font-weight:800;">✔ BEATEN</span> : "";
-div.innerHTML = <span>${b.avatar} <strong>${b.name}</strong> (${b.elo})</span>${beaten};
+const beaten = profile.defeated.includes(b.elo) ? "<span style="color:var(--green);font-weight:800;">✔ BEATEN" : "";
+div.innerHTML = "" + b.avatar + " " + b.name + " (" + b.elo + ")" + beaten;
 div.onclick = () => {
 selectedBot = b;
-document.getElementById("lblBotBtn").innerText = ${b.name} (${b.elo});
+document.getElementById("lblBotBtn").innerText = b.name + " (" + b.elo + ")";
 renderBotList();
 };
 list.appendChild(div);
@@ -558,15 +552,15 @@ if (!profile.achievements.includes(id)) profile.achievements.push(id);
 }
 function renderTrophies() {
 const box = document.getElementById("achBox");
-box.innerHTML = ACHIEVEMENTS.map(a => <div class="ach ${profile.achievements.includes(a.id) ? "on" : ""}"><strong>${a.title}</strong><div style="font-size:0.8rem;color:#bbb;">${a.desc}</div></div>).join("");
+box.innerHTML = ACHIEVEMENTS.map(a => "<div class="ach " + (profile.achievements.includes(a.id) ? "on" : "") + "">" + a.title + "<div style="font-size:0.8rem;color:#bbb;">" + a.desc + "").join("");
 document.getElementById("archiveBox").innerHTML = profile.archive.length ? profile.archive.join("
 ") : "No games yet.";
 }
 function saveProfile() {
 localStorage.setItem("lxc_profile", JSON.stringify(profile));
-document.getElementById("hdrUser").innerText = ${profile.username} (${profile.elo});
+document.getElementById("hdrUser").innerText = profile.username + " (" + profile.elo + ")";
 }
-onAuthStateChanged(auth, user => {
+auth.onAuthStateChanged(user => {
 if (user) {
 profile.uid = user.uid;
 saveProfile();
