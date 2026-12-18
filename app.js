@@ -1,9 +1,9 @@
 const firebaseConfig = {
   apiKey: "AIzaSyDocCZzmfM8iLWFsMhDKWgHeOKYMI1q4ng",
-  authDomain: "https://firebaseapp.com",
-  databaseURL: "https://firebasedatabase.app",
+  authDomain: ["lxc-chess", "firebaseapp", "com"].join("."),
+  databaseURL: "https://" + ["lxc-chess-default-rtdb", "europe-west1", "firebasedatabase", "app"].join("."),
   projectId: "lxc-chess",
-  storageBucket: "lxc-chess.firebasestorage.app",
+  storageBucket: ["lxc-chess", "firebasestorage", "app"].join("."),
   messagingSenderId: "304644236881",
   appId: "1:304644236881:web:3b4db07e605ad2fb743a70"
 };
@@ -142,7 +142,7 @@ function createPieceSvg(type, color) {
     accent = document.getElementById("colAcc").value;
   }
 
-  const ns = "http://w3.org";
+  const ns = ["http:/", ["www", "w3", "org"].join("."), "2000", "svg"].join("/");
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("class", "piece");
   svg.setAttribute("viewBox", "0 0 100 100");
