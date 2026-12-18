@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="LXC.chess" />
+  <title>LXC.chess</title>
+  <style>
+    :root { --bg:#262421; --card:#302E2B; --nav:#1E1D1A; --green:#81B64C; --pink:#D75F91; --light:#F0D9B5; --dark:#B58863; }
+    * { box-sizing:border-box; margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+    body { background:var(--bg); color:#fff; padding-bottom:74px; }
+    header { background:var(--nav); padding:12px 16px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #3A3834; }
+    .brand { font-size:1.3rem; font-weight:800; color:var(--green); }
+    .pill { background:var(--card); padding:6px 12px; border-radius:18px; font-size:0.85rem; font-weight:700; cursor:pointer; }
+    main { max-width:500px; margin:0 auto; padding:14px; }
+    .page { display:none; }
+    .page.active { display:block; }
+    .card { background:var(--card); border-radius:10px; padding:14px; margin-bottom:12px; }
+    h2 { font-size:1.15rem; margin-bottom:10px; }
+    h3 { font-size:0.95rem; color:var(--green); margin-bottom:8px; }
+    .btn { background:var(--green); color:#fff; border:none; border-radius:8px; padding:11px 14px; font-size:0.95rem; font-weight:700; width:100%; cursor:pointer; margin-bottom:8px; }
+    .btn-sec { background:#45423E; }
+    .btn-ddlc { background:var(--pink); }
+    .btn-red { background:#A83838; }
+    .btn-sm { width:auto; padding:7px 11px; font-size:0.82rem; margin:0; }
+    input, select { width:100%; padding:10px; border-radius:8px; border:1px solid #4A4742; background:#22201D; color:#fff; font-size:0.92rem; margin-bottom:8px; }
+    .row { display:flex; gap:8px; }
+    .row > * { flex:1; }
+    nav { position:fixed; bottom:0; left:0; right:0; background:var(--nav); display:flex; border-top:1px solid #3A3834; z-index:40; }
+    nav button { flex:1; background:none; border:none; color:#AAA; padding:9px 4px; font-size:0.72rem; font-weight:700; cursor:pointer; }
+    nav button.active { color:var(--green); }
+    .board-wrap { display:flex; width:100%; aspect-ratio:1/1; margin:8px 0; }
+    .eval-bar { width:20px; background:#181715; border-radius:4px 0 0 4px; position:relative; display:flex; flex-direction:column; justify-content:flex-end; border:1px solid #444; overflow:hidden; }
+    .eval-bar.locked { display:none !important; }
+    .eval-fill { background:#F5F5F5; width:100%; height:50%; transition:height 0.3s; }
+    .eval-txt { position:absolute; top:3px; width:100%; text-align:center; font-size:0.58rem; font-weight:800; color:var(--green); }
+    .board { flex:1; display:grid; grid-template-columns:repeat(8,1fr); grid-template-rows:repeat(8,1fr); border-radius:6px; overflow:hidden; user-select:none; }
+    .sq { position:relative; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+    .sq.light { background:var(--light); }
+    .sq.dark { background:var(--dark); }
+    .sq.last { box-shadow:inset 0 0 0 999px rgba(205,210,106,0.55); }
+    .sq.sel { box-shadow:inset 0 0 0 999px rgba(246,246,105,0.72); }
+    .sq.check { background:radial-gradient(circle,#ff2a2a 20%,transparent 75%),var(--dark) !important; }
+    .dot { width:28%; height:28%; border-radius:50%; background:rgba(0,0,0,0.28); pointer-events:none; }
+    .piece { width:84%; height:84%; pointer-events:none; }
+    .strip { display:flex; justify-content:space-between; align-items:center; background:var(--card); padding:8px 12px; border-radius:8px; }
+    .clock { background:#1E1D1A; padding:4px 9px; border-radius:6px; font-family:monospace; font-weight:800; }
+    .clock.on { background:var(--green); }
+    .bot-list { max-height:340px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; }
+    .bot-row { background:#262421; padding:10px; border-radius:8px; display:flex; justify-content:space-between; align-items:center; cursor:pointer; border:2px solid transparent; }
+    .bot-row.sel { border-color:var(--green); }
+    .chat-msgs { height:85px; overflow-y:auto; font-size:0.84rem; margin-bottom:8px; display:flex; flex-direction:column; gap:4px; }
+    .ach { padding:9px; background:#262421; border-radius:8px; margin-bottom:6px; opacity:0.45; }
+    .ach.on { opacity:1; border-left:4px solid gold; }
+    .modal { position:fixed; inset:0; background:rgba(0,0,0,0.75); display:none; align-items:center; justify-content:center; z-index:90; padding:16px; }
+    .modal.open { display:flex; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">♟ LXC.chess</div>
+    <div class="pill" onclick="toggleModal('authModal',true)"><span id="hdrAvatar">♔</span> <span id="hdrUser">Guest (1200)</span></div>
+  </header>
+  <main>
+    <div id="p-play" class="page active">
+      <div class="card">
+        <h2>Play Chess</h2>
+        <div class="row">
+          <select id="selTime"><option value="0">No Timer</option><option value="60|0">Bullet (1+0)</option><option value="180|2">Blitz (3+2)</option><option value="600|0">Rapid (10+0)</option></select>
+          <select id="selColor"><option value="w">♔ White</option><option value="b">♚ Black</option><option value="r">🎲 Random</option></select>
+        </div>
+        <button class="btn" onclick="startBotGame()">▶ Play vs <span id="lblBotBtn">Maya (1000)</span></button>
+        <button class="btn btn-sec" onclick="startLocal2P()">👥 Pass & Play (2 Players)</button>
+        <button class="btn btn-ddlc" onclick="setDdlcTheme()">🌸 DDLC Theme & Pieces</button>
+      </div>
+      <div class="card" id="inviteCard" style="display:none;border:2px solid var(--green);">
+        <h3>⚔ Friend Challenge!</h3>
+        <p id="inviteTxt" style="margin-bottom:8px;"></p>
+        <div class="row"><button class="btn" onclick="acceptInvite()">Accept</button><button class="btn btn-red" onclick="declineInvite()">Decline</button></div>
+      </div>
+      <div class="card">
+        <h3>👥 Friends & Online Play</h3>
+        <div class="row"><input id="txtFriend" placeholder="Friend's username..." /><button class="btn btn-sm" onclick="addFriend()" style="height:39px;">+ Add</button></div>
+        <div id="friendsBox" style="display:flex;flex-direction:column;gap:6px;"></div>
+      </div>
+    </div>
+
+    <div id="p-game" class="page">
+      <div class="strip">
+        <div><strong id="topName">🛡️ Maya (1000)</strong> <span id="topCap" style="font-size:0.8rem;color:#ccc;"></span></div>
+        <div class="clock" id="topClock">∞</div>
+      </div>
+      <div id="openingTxt" style="text-align:center;font-size:0.78rem;color:var(--green);font-weight:700;margin-top:4px;">Starting Position</div>
+      <div class="board-wrap">
+        <div class="eval-bar" id="evalBar"><div class="eval-fill" id="evalFill"></div><div class="eval-txt" id="evalTxt">0.0</div></div>
+        <div class="board" id="board"></div>
+      </div>
+      <div class="strip" style="margin-bottom:8px;">
+        <div><strong id="botName">♔ You (1200)</strong> <span id="botCap" style="font-size:0.8rem;color:gold;"></span></div>
+        <div class="clock" id="botClock">∞</div>
+      </div>
+      <div class="card">
+        <div id="statusTxt" style="font-weight:700;margin-bottom:8px;">Your Turn</div>
+        <div class="row">
+          <button class="btn btn-sec btn-sm" onclick="undoMove()">↩ Undo</button>
+          <button class="btn btn-red btn-sm" onclick="resignGame()">🏳 Resign</button>
+          <button class="btn btn-sm" id="btnReview" onclick="startReview()" disabled>🔍 Review</button>
+          <button class="btn btn-sec btn-sm" onclick="copyPgn()">📋 PGN</button>
+        </div>
+        <div id="reviewBar" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid #444;">
+          <div id="revAccuracy" style="font-weight:800;color:var(--green);"></div>
+          <div id="revNote" style="font-size:0.85rem;margin:4px 0 8px;"></div>
+          <div class="row"><button class="btn btn-sec btn-sm" onclick="stepReview(-1)">◀ Prev</button><button class="btn btn-sec btn-sm" onclick="stepReview(1)">Next ▶</button></div>
+        </div>
+      </div>
+      <div class="card" id="chatCard" style="display:none;">
+        <h3>💬 Match Chat</h3>
+        <div class="chat-msgs" id="chatMsgs"></div>
+        <div class="row" style="margin-bottom:6px;">
+          <button class="btn btn-sec btn-sm" onclick="sendChat('👏')">👏</button>
+          <button class="btn btn-sec btn-sm" onclick="sendChat('😱')">😱</button>
+          <button class="btn btn-sec btn-sm" onclick="sendChat('🤔')">🤔</button>
+          <button class="btn btn-sec btn-sm" onclick="sendChat('GG!')">GG!</button>
+        </div>
+        <div class="row"><input id="txtChat" placeholder="Message..." style="margin:0;" /><button class="btn btn-sm" onclick="sendChat()">Send</button></div>
+      </div>
+    </div>
+
+    <div id="p-bots" class="page">
+      <div class="card">
+        <h2>30-Bot Ladder (100 – 3000 Elo)</h2>
+        <select id="selTier" onchange="renderBotList()">
+          <option value="all">All 30 Bots (100 – 3000)</option>
+          <option value="1">Beginner (100 – 600)</option>
+          <option value="2">Developing (700 – 1200)</option>
+          <option value="3">Club & Tactician (1300 – 1800)</option>
+          <option value="4">Master (1900 – 2400)</option>
+          <option value="5">Grandmaster & Engine (2500 – 3000)</option>
+        </select>
+        <div class="bot-list" id="botList"></div>
+        <button class="btn" onclick="startBotGame()" style="margin-top:10px;">▶ Challenge Selected Bot</button>
+      </div>
+    </div>
+
+ <div id="p-trophies" class="page">
+      <div class="card"><h2>🏆 Achievements</h2><div id="achBox"></div></div>
+      <div class="card"><h2>📜 Match Archive</h2><div id="archiveBox" style="font-size:0.85rem;color:#ccc;">No games yet.</div></div>
+    </div>
+
+    <div id="p-settings" class="page">
+      <div class="card">
+        <h2>⚙ Designers & Settings</h2>
+        <label style="font-size:0.82rem;color:#bbb;">Board Theme</label>
+        <select id="selBoard" onchange="applyTheme()">
+          <option value="wood">Classic Wood</option>
+          <option value="green">Chess.com Green</option>
+          <option value="blue">Midnight Blue</option>
+          <option value="ddlc">🌸 DDLC Sakura</option>
+          <option value="custom">🎨 Custom Board Colors</option>
+        </select>
+        <div class="row">
+          <div><label style="font-size:0.75rem;">Light Square</label><input type="color" id="colLight" value="#F0D9B5" onchange="applyTheme()" /></div>
+          <div><label style="font-size:0.75rem;">Dark Square</label><input type="color" id="colDark" value="#B58863" onchange="applyTheme()" /></div>
+        </div>
+
+        <label style="font-size:0.82rem;color:#bbb;">Piece Set</label>
+        <select id="selPieces" onchange="applyTheme()">
+          <option value="staunton">Sculpted Staunton</option>
+          <option value="ddlc">🌸 DDLC Character Pieces</option>
+          <option value="custom">🎨 Custom Piece Colors</option>
+        </select>
+        <div class="row">
+          <div><label style="font-size:0.75rem;">White Fill</label><input type="color" id="colW" value="#FFF8F0" onchange="applyTheme()" /></div>
+          <div><label style="font-size:0.75rem;">Black Fill</label><input type="color" id="colB" value="#2A2826" onchange="applyTheme()" /></div>
+          <div><label style="font-size:0.75rem;">Accent</label><input type="color" id="colAcc" value="#D75F91" onchange="applyTheme()" /></div>
+        </div>
+
+        <label style="font-size:0.82rem;color:#bbb;">Game Review Coach</label>
+        <select id="selCoach">
+          <option value="monika">🌸 Coach Monika (Supportive & Clear)</option>
+          <option value="gm">👑 Grandmaster Coach (Strict & Deep)</option>
+          <option value="tactical">⚔ Tactical Trainer (Sharp & Direct)</option>
+        </select>
+
+        <label style="display:flex;align-items:center;gap:8px;margin-top:6px;cursor:pointer;">
+          <input type="checkbox" id="chkEval" checked style="width:auto;margin:0;" onchange="updateEvalVisibility()" />
+          <span>Show Eval Bar (Locked in Online Matches)</span>
+        </label>
+      </div>
+    </div>
+  </main>
+
+  <nav>
+    <button class="active" onclick="goPage('p-play',this)">▶<br>Play</button>
+    <button onclick="goPage('p-game',this)">♟<br>Board</button>
+    <button onclick="goPage('p-bots',this)">🤖<br>Bots</button>
+    <button onclick="goPage('p-trophies',this)">🏆<br>Trophies</button>
+    <button onclick="goPage('p-settings',this)">⚙<br>Settings</button>
+  </nav>
+
+  <div class="modal" id="authModal">
+    <div class="card" style="width:100%;max-width:360px;">
+      <h2>LXC.chess Account</h2>
+      <input id="authUser" placeholder="Username (e.g. Louie)" />
+      <input id="authPass" type="password" placeholder="Password (min 6 chars)" />
+      <div class="row">
+        <button class="btn" onclick="loginUser()">Sign In</button>
+        <button class="btn btn-sec" onclick="registerUser()">Create Account</button>
+      </div>
+      <button class="btn btn-red" onclick="toggleModal('authModal',false)" style="margin:0;">Close</button>
+    </div>
+  </div>
+
+  <div class="modal" id="promoModal">
+    <div class="card" style="width:100%;max-width:300px;text-align:center;">
+      <h3>Promote Pawn</h3>
+      <div class="row">
+        <button class="btn" onclick="finishPromo('Q')">♕</button>
+        <button class="btn" onclick="finishPromo('R')">♖</button>
+        <button class="btn" onclick="finishPromo('B')">♗</button>
+        <button class="btn" onclick="finishPromo('N')">♘</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cloudflare.com"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
