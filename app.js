@@ -15,7 +15,7 @@ try {
   db = firebase.database();
 } catch (e) { console.warn("Firebase init:", e); }
 
-const BOTS = [
+const BOTS = new Array(
   { elo: 100, name: "Barnaby", avatar: "😴", tier: 1, depth: 1, blunder: 0.75 },
   { elo: 200, name: "Tilly", avatar: "🎲", tier: 1, depth: 1, blunder: 0.65 },
   { elo: 300, name: "Ollie", avatar: "🐣", tier: 1, depth: 1, blunder: 0.55 },
@@ -46,7 +46,7 @@ const BOTS = [
   { elo: 2800, name: "GM Vesper", avatar: "👁️", tier: 5, depth: 4, blunder: 0.0 },
   { elo: 2900, name: "AETHER-9", avatar: "🧠", tier: 5, depth: 4, blunder: 0.0 },
   { elo: 3000, name: "OMEGA-LXC", avatar: "🤖", tier: 5, depth: 4, blunder: 0.0 }
-];
+);
 
 const OPENINGS = {
   "e4 e5 Nf3 Nc6 Bc4": "Italian Game",
@@ -59,17 +59,17 @@ const OPENINGS = {
   "e4 d5": "Scandinavian Defense"
 };
 
-const ACHIEVEMENTS = [
+const ACHIEVEMENTS = new Array(
   { id: "first_win", title: "First Victory", desc: "Win your first game on LXC.chess" },
   { id: "ddlc_win", title: "Literature Club President", desc: "Win a match using the DDLC theme & pieces" },
   { id: "club_1500", title: "Club Tactician", desc: "Defeat a 1500+ Elo bot" },
   { id: "gm_2600", title: "Grandmaster Slayer", desc: "Defeat a 2600+ Elo bot" },
   { id: "online_gg", title: "Friendly Rivalry", desc: "Complete an online match with a friend" }
-];
+);
 
 let game = new Chess();
-let selectedBot = BOTS[9];
-let activeMatchBot = BOTS[9];
+let selectedBot = BOTS.at(9);
+let activeMatchBot = BOTS.at(9);
 let playerColor = "w";
 let mode = "bot";
 let matchInProgress = false;
@@ -78,12 +78,12 @@ let incomingInvite = null;
 let selectedSq = null;
 let pendingPromo = null;
 let reviewMode = false;
-let reviewFrames = [];
+let reviewFrames = new Array();
 let reviewIdx = 0;
 let wTime = 0, bTime = 0, incTime = 0, clockTimer = null;
 
 let profile = JSON.parse(localStorage.getItem("lxc_profile") || "null") || {
-  uid: null, username: "Guest", elo: 1200, defeated: [], achievements: [], archive: []
+  uid: null, username: "Guest", elo: 1200, defeated: new Array(), achievements: new Array(), archive: new Array()
 };
 
 window.goPage = function (id, btn) {
@@ -188,7 +188,7 @@ function updateMaterialAndCaptures() {
   const b = game.board();
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
-      const cell = b[r][c];
+      const cell = b.at(r).at(c);
       if (!cell || cell.type === "k") continue;
       if (cell.color === "w") curW[cell.type]++;
       else curB[cell.type]++;
@@ -198,7 +198,7 @@ function updateMaterialAndCaptures() {
   const iconsB = { q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
   const pts = { q: 9, r: 5, b: 3, n: 3, p: 1 };
   let wLost = "", bLost = "", wScore = 0, bScore = 0;
-  ["q", "r", "b", "n", "p"].forEach(function (t) {
+  new Array("q", "r", "b", "n", "p").forEach(function (t) {
     for (let i = 0; i < Math.max(0, start[t] - curW[t]); i++) wLost += iconsW[t];
     for (let i = 0; i < Math.max(0, start[t] - curB[t]); i++) bLost += iconsB[t];
     wScore += curW[t] * pts[t];
@@ -208,262 +208,286 @@ function updateMaterialAndCaptures() {
   const wCapStr = bLost + (diff > 0 ? " +" + diff : "");
   const bCapStr = wLost + (diff < 0 ? " +" + (-diff) : "");
   document.getElementById("botCap").textContent = playerColor === "w" ? wCapStr : bCapStr;
-document.getElementById("topCap").textContent = playerColor === "w" ? bCapStr : wCapStr;
+  document.getElementById("topCap").textContent = playerColor === "w" ? bCapStr : wCapStr;
 }
 function renderBoard() {
-const boardEl = document.getElementById("board");
-boardEl.innerHTML = "";
-const state = reviewMode ? reviewFrames[reviewIdx].board : game.board();
-const legal = (!reviewMode && matchInProgress && selectedSq)
-? game.moves({ square: selectedSq, verbose: true }).map(function (m) { return m.to; })
-: [];
-const hist = game.history({ verbose: true });
-const last = hist.length ? hist[hist.length - 1] : null;
-for (let r = 0; r < 8; r++) {
-for (let c = 0; c < 8; c++) {
-const br = playerColor === "w" ? r : 7 - r;
-const bc = playerColor === "w" ? c : 7 - c;
-const sqName = "abcdefgh"[bc] + (8 - br);
-const cell = state[br][bc];
-const div = document.createElement("div");
-div.className = "sq " + ((br + bc) % 2 === 0 ? "light" : "dark");
-if (last && (last.from === sqName || last.to === sqName)) div.classList.add("last");
-if (selectedSq === sqName) div.classList.add("sel");
-if (cell && cell.type === "k" && game.in_check() && cell.color === game.turn()) div.classList.add("check");
-if (cell) div.appendChild(createPieceSvg(cell.type, cell.color));
-if (legal.includes(sqName)) {
-const dot = document.createElement("div");
-dot.className = "dot";
-div.appendChild(dot);
+  const boardEl = document.getElementById("board");
+  boardEl.innerHTML = "";
+  const state = reviewMode ? reviewFrames.at(reviewIdx).board : game.board();
+  const legal = (!reviewMode && matchInProgress && selectedSq)
+    ? game.moves({ square: selectedSq, verbose: true }).map(function (m) { return m.to; })
+    : new Array();
+  const hist = game.history({ verbose: true });
+  const last = hist.length ? hist.at(hist.length - 1) : null;
+
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const br = playerColor === "w" ? r : 7 - r;
+      const bc = playerColor === "w" ? c : 7 - c;
+      const sqName = "abcdefgh".charAt(bc) + (8 - br);
+      const cell = state.at(br).at(bc);
+
+      const div = document.createElement("div");
+      div.className = "sq " + ((br + bc) % 2 === 0 ? "light" : "dark");
+      if (last && (last.from === sqName || last.to === sqName)) div.classList.add("last");
+      if (selectedSq === sqName) div.classList.add("sel");
+      if (cell && cell.type === "k" && game.in_check() && cell.color === game.turn()) div.classList.add("check");
+
+      if (cell) div.appendChild(createPieceSvg(cell.type, cell.color));
+      if (legal.includes(sqName)) {
+        const dot = document.createElement("div");
+        dot.className = "dot";
+        div.appendChild(dot);
+      }
+      div.onclick = function () { onSquareTap(sqName); };
+      boardEl.appendChild(div);
+    }
+  }
+  updateOpening();
+  updateMaterialAndCaptures();
 }
-div.onclick = function () { onSquareTap(sqName); };
-boardEl.appendChild(div);
-}
-}
-updateOpening();
-updateMaterialAndCaptures();
-}
+
 function onSquareTap(sq) {
-if (!matchInProgress || reviewMode || game.game_over()) return;
-if (mode === "bot" && game.turn() !== playerColor) return;
-if (mode === "online" && game.turn() !== playerColor) return;
-const piece = game.get(sq);
-if (selectedSq) {
-const moves = game.moves({ square: selectedSq, verbose: true });
-const match = moves.find(function (m) { return m.to === sq; });
-if (match) {
-if (match.flags.includes("p")) {
-pendingPromo = { from: selectedSq, to: sq };
-toggleModal("promoModal", true);
-return;
+  if (!matchInProgress || reviewMode || game.game_over()) return;
+  if (mode === "bot" && game.turn() !== playerColor) return;
+  if (mode === "online" && game.turn() !== playerColor) return;
+
+  const piece = game.get(sq);
+  if (selectedSq) {
+    const moves = game.moves({ square: selectedSq, verbose: true });
+    const match = moves.find(function (m) { return m.to === sq; });
+    if (match) {
+      if (match.flags.includes("p")) {
+        pendingPromo = { from: selectedSq, to: sq };
+        toggleModal("promoModal", true);
+        return;
+      }
+      executeMove({ from: selectedSq, to: sq });
+      return;
+    }
+  }
+  if (piece && piece.color === game.turn()) {
+    selectedSq = sq;
+  } else {
+    selectedSq = null;
+  }
+  renderBoard();
 }
-executeMove({ from: selectedSq, to: sq });
-return;
-}
-}
-if (piece && piece.color === game.turn()) {
-selectedSq = sq;
-} else {
-selectedSq = null;
-}
-renderBoard();
-}
+
 window.finishPromo = function (promoPiece) {
-toggleModal("promoModal", false);
-if (pendingPromo) {
-executeMove({ from: pendingPromo.from, to: pendingPromo.to, promotion: promoPiece.toLowerCase() });
-pendingPromo = null;
-}
+  toggleModal("promoModal", false);
+  if (pendingPromo) {
+    executeMove({ from: pendingPromo.from, to: pendingPromo.to, promotion: promoPiece.toLowerCase() });
+    pendingPromo = null;
+  }
 };
+
 function executeMove(moveObj) {
-const res = game.move(moveObj);
-if (!res) return;
-if (wTime > 0) {
-if (res.color === "w") wTime += incTime;
-else bTime += incTime;
-updateClocks();
+  const res = game.move(moveObj);
+  if (!res) return;
+  if (wTime > 0) {
+    if (res.color === "w") wTime += incTime;
+    else bTime += incTime;
+    updateClocks();
+  }
+  selectedSq = null;
+  updateEvalBar();
+  renderBoard();
+
+  if (mode === "online" && onlineRoomId) {
+    db.ref("rooms/" + onlineRoomId).update({ fen: game.fen(), lastMove: moveObj, pgn: game.pgn() });
+  }
+
+  if (checkEndState()) return;
+
+  if (mode === "bot" && game.turn() !== playerColor) {
+    document.getElementById("statusTxt").textContent = activeMatchBot.name + " is thinking...";
+    setTimeout(function () {
+      if (!matchInProgress) return;
+      const aiMove = pickBotMove();
+      if (aiMove) game.move(aiMove);
+      updateEvalBar();
+      renderBoard();
+      checkEndState();
+    }, 260);
+  } else {
+    document.getElementById("statusTxt").textContent = game.turn() === "w" ? "White's Turn" : "Black's Turn";
+  }
 }
-selectedSq = null;
-updateEvalBar();
-renderBoard();
-if (mode === "online" && onlineRoomId) {
-db.ref("rooms/" + onlineRoomId).update({ fen: game.fen(), lastMove: moveObj, pgn: game.pgn() });
-}
-if (checkEndState()) return;
-if (mode === "bot" && game.turn() !== playerColor) {
-document.getElementById("statusTxt").textContent = activeMatchBot.name + " is thinking...";
-setTimeout(function () {
-if (!matchInProgress) return;
-const aiMove = pickBotMove();
-if (aiMove) game.move(aiMove);
-updateEvalBar();
-renderBoard();
-checkEndState();
-}, 260);
-} else {
-document.getElementById("statusTxt").textContent = game.turn() === "w" ? "White's Turn" : "Black's Turn";
-}
-}
+
 const VALS = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
 function evalStatic(g) {
-if (g.in_checkmate()) return g.turn() === "w" ? -99999 : 99999;
-if (g.in_draw()) return 0;
-let score = 0;
-const b = g.board();
-for (let r = 0; r < 8; r++) {
-for (let c = 0; c < 8; c++) {
-const p = b[r][c];
-if (!p) continue;
-const centerBonus = (3.5 - Math.abs(3.5 - r)) + (3.5 - Math.abs(3.5 - c));
-const v = VALS[p.type] + centerBonus * 6;
-score += p.color === "w" ? v : -v;
+  if (g.in_checkmate()) return g.turn() === "w" ? -99999 : 99999;
+  if (g.in_draw()) return 0;
+  let score = 0;
+  const b = g.board();
+  for (let r = 0; r < 8; r++) {
+    for (let c = 0; c < 8; c++) {
+      const p = b.at(r).at(c);
+      if (!p) continue;
+      const centerBonus = (3.5 - Math.abs(3.5 - r)) + (3.5 - Math.abs(3.5 - c));
+      const v = VALS[p.type] + centerBonus * 6;
+      score += p.color === "w" ? v : -v;
+    }
+  }
+  return score;
 }
-}
-return score;
-}
+
 function minimax(g, depth, alpha, beta, maxW) {
-if (depth === 0 || g.game_over()) return evalStatic(g);
-const moves = g.moves({ verbose: true });
-moves.sort(function (a, b) { return (b.captured ? 10 : 0) - (a.captured ? 10 : 0); });
-if (maxW) {
-let best = -Infinity;
-for (let i = 0; i < moves.length; i++) {
-g.move(moves[i]);
-best = Math.max(best, minimax(g, depth - 1, alpha, beta, false));
-g.undo();
-alpha = Math.max(alpha, best);
-if (beta <= alpha) break;
+  if (depth === 0 || g.game_over()) return evalStatic(g);
+  const moves = g.moves({ verbose: true });
+  moves.sort(function (a, b) { return (b.captured ? 10 : 0) - (a.captured ? 10 : 0); });
+  if (maxW) {
+    let best = -Infinity;
+    for (let i = 0; i < moves.length; i++) {
+      g.move(moves.at(i));
+      best = Math.max(best, minimax(g, depth - 1, alpha, beta, false));
+      g.undo();
+      alpha = Math.max(alpha, best);
+      if (beta <= alpha) break;
+    }
+    return best;
+  } else {
+    let best = Infinity;
+    for (let i = 0; i < moves.length; i++) {
+      g.move(moves.at(i));
+      best = Math.min(best, minimax(g, depth - 1, alpha, beta, true));
+      g.undo();
+      beta = Math.min(beta, best);
+      if (beta <= alpha) break;
+    }
+    return best;
+  }
 }
-return best;
-} else {
-let best = Infinity;
-for (let i = 0; i < moves.length; i++) {
-g.move(moves[i]);
-best = Math.min(best, minimax(g, depth - 1, alpha, beta, true));
-g.undo();
-beta = Math.min(beta, best);
-if (beta <= alpha) break;
-}
-return best;
-}
-}
+
 function pickBotMove() {
-const moves = game.moves({ verbose: true });
-if (!moves.length) return null;
-if (Math.random() < activeMatchBot.blunder) return moves[Math.floor(Math.random() * moves.length)];
-const aiWhite = game.turn() === "w";
-let bestMove = moves[0];
-let bestVal = aiWhite ? -Infinity : Infinity;
-for (let i = 0; i < moves.length; i++) {
-game.move(moves[i]);
-const val = minimax(game, activeMatchBot.depth - 1, -Infinity, Infinity, !aiWhite);
-game.undo();
-if (aiWhite ? val > bestVal : val < bestVal) { bestVal = val; bestMove = moves[i]; }
+  const moves = game.moves({ verbose: true });
+  if (!moves.length) return null;
+  if (Math.random() < activeMatchBot.blunder) return moves.at(Math.floor(Math.random() * moves.length));
+  const aiWhite = game.turn() === "w";
+  let bestMove = moves.at(0);
+  let bestVal = aiWhite ? -Infinity : Infinity;
+  for (let i = 0; i < moves.length; i++) {
+    game.move(moves.at(i));
+    const val = minimax(game, activeMatchBot.depth - 1, -Infinity, Infinity, !aiWhite);
+    game.undo();
+    if (aiWhite ? val > bestVal : val < bestVal) { bestVal = val; bestMove = moves.at(i); }
+  }
+  return bestMove;
 }
-return bestMove;
-}
+
 function updateEvalBar() {
-const cp = evalStatic(game);
-const pct = Math.max(5, Math.min(95, 50 + cp / 25));
-document.getElementById("evalFill").style.height = pct + "%";
-document.getElementById("evalTxt").textContent = (cp >= 0 ? "+" : "") + (cp / 100).toFixed(1);
+  const cp = evalStatic(game);
+  const pct = Math.max(5, Math.min(95, 50 + cp / 25));
+  document.getElementById("evalFill").style.height = pct + "%";
+  document.getElementById("evalTxt").textContent = (cp >= 0 ? "+" : "") + (cp / 100).toFixed(1);
 }
+
 function updateOpening() {
-const hist = game.history().slice(0, 6).join(" ");
-let found = "Opening Theory";
-Object.keys(OPENINGS).forEach(function (seq) {
-if (hist.startsWith(seq)) found = OPENINGS[seq];
-});
-document.getElementById("openingTxt").textContent = hist ? found : "Starting Position";
+  const hist = game.history().slice(0, 6).join(" ");
+  let found = "Opening Theory";
+  Object.keys(OPENINGS).forEach(function (seq) {
+    if (hist.startsWith(seq)) found = OPENINGS[seq];
+  });
+  document.getElementById("openingTxt").textContent = hist ? found : "Starting Position";
 }
+
 function finishMatch(resultText, outcome) {
-matchInProgress = false;
-selectedSq = null;
-clearInterval(clockTimer);
-document.getElementById("btnResign").disabled = true;
-document.getElementById("btnUndo").disabled = true;
-document.getElementById("btnReview").disabled = false;
-document.getElementById("navActiveGame").style.display = "none";
-let eloDelta = 0;
-if (mode === "bot" || mode === "online") {
-const oppElo = mode === "bot" ? activeMatchBot.elo : 1200;
-const expected = 1 / (1 + Math.pow(10, (oppElo - profile.elo) / 400));
-const score = outcome === "win" ? 1 : (outcome === "draw" ? 0.5 : 0);
-eloDelta = Math.round(32 * (score - expected));
-profile.elo = Math.max(100, profile.elo + eloDelta);
+  matchInProgress = false;
+  selectedSq = null;
+  clearInterval(clockTimer);
+  document.getElementById("btnResign").disabled = true;
+  document.getElementById("btnUndo").disabled = true;
+  document.getElementById("btnReview").disabled = false;
+  document.getElementById("navActiveGame").style.display = "none";
+
+  let eloDelta = 0;
+  if (mode === "bot" || mode === "online") {
+    const oppElo = mode === "bot" ? activeMatchBot.elo : 1200;
+    const expected = 1 / (1 + Math.pow(10, (oppElo - profile.elo) / 400));
+    const score = outcome === "win" ? 1 : (outcome === "draw" ? 0.5 : 0);
+    eloDelta = Math.round(32 * (score - expected));
+    profile.elo = Math.max(100, profile.elo + eloDelta);
+  }
+
+  const deltaStr = eloDelta !== 0 ? " (" + (eloDelta > 0 ? "+" : "") + eloDelta + " Elo)" : "";
+  document.getElementById("statusTxt").textContent = resultText + deltaStr;
+
+  if (outcome === "win") {
+    unlockAchievement("first_win");
+    if (document.getElementById("selBoard").value === "ddlc") unlockAchievement("ddlc_win");
+    if (mode === "bot") {
+      if (!profile.defeated.includes(activeMatchBot.elo)) profile.defeated.push(activeMatchBot.elo);
+      if (activeMatchBot.elo >= 1500) unlockAchievement("club_1500");
+      if (activeMatchBot.elo >= 2600) unlockAchievement("gm_2600");
+      renderBotList();
+    }
+  }
+  if (mode === "online") unlockAchievement("online_gg");
+  profile.archive.unshift(new Date().toLocaleDateString() + " - " + (mode === "bot" ? activeMatchBot.name : "Match") + " - " + resultText + deltaStr);
+  saveProfile();
+  renderBoard();
 }
-const deltaStr = eloDelta !== 0 ? " (" + (eloDelta > 0 ? "+" : "") + eloDelta + " Elo)" : "";
-document.getElementById("statusTxt").textContent = resultText + deltaStr;
-if (outcome === "win") {
-unlockAchievement("first_win");
-if (document.getElementById("selBoard").value === "ddlc") unlockAchievement("ddlc_win");
-if (mode === "bot") {
-if (!profile.defeated.includes(activeMatchBot.elo)) profile.defeated.push(activeMatchBot.elo);
-if (activeMatchBot.elo >= 1500) unlockAchievement("club_1500");
-if (activeMatchBot.elo >= 2600) unlockAchievement("gm_2600");
-renderBotList();
-}
-}
-if (mode === "online") unlockAchievement("online_gg");
-profile.archive.unshift(new Date().toLocaleDateString() + " - " + (mode === "bot" ? activeMatchBot.name : "Match") + " - " + resultText + deltaStr);
-saveProfile();
-renderBoard();
-}
+
 function checkEndState() {
-if (!game.game_over()) return false;
-if (game.in_checkmate()) {
-const won = game.turn() !== playerColor;
-finishMatch(won ? "Checkmate! You Win!" : "Checkmate! You Lost.", won ? "win" : "loss");
-} else {
-finishMatch("Draw!", "draw");
+  if (!game.game_over()) return false;
+  if (game.in_checkmate()) {
+    const won = game.turn() !== playerColor;
+    finishMatch(won ? "Checkmate! You Win!" : "Checkmate! You Lost.", won ? "win" : "loss");
+  } else {
+    finishMatch("Draw!", "draw");
+  }
+  return true;
 }
-return true;
-}
+
 function fmtClock(sec) {
-if (sec <= 0) return "0:00";
-const m = Math.floor(sec / 60);
-const s = sec % 60;
-return m + ":" + (s < 10 ? "0" : "") + s;
+  if (sec <= 0) return "0:00";
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return m + ":" + (s < 10 ? "0" : "") + s;
 }
+
 function updateClocks() {
-const topEl = document.getElementById("topClock");
-const botEl = document.getElementById("botClock");
-if (wTime === -1) { topEl.textContent = "∞"; botEl.textContent = "∞"; return; }
-topEl.textContent = fmtClock(playerColor === "w" ? bTime : wTime);
-botEl.textContent = fmtClock(playerColor === "w" ? wTime : bTime);
+  const topEl = document.getElementById("topClock");
+  const botEl = document.getElementById("botClock");
+  if (wTime === -1) { topEl.textContent = "∞"; botEl.textContent = "∞"; return; }
+  topEl.textContent = fmtClock(playerColor === "w" ? bTime : wTime);
+  botEl.textContent = fmtClock(playerColor === "w" ? wTime : bTime);
 }
+
 function startClocks() {
-clearInterval(clockTimer);
-const val = document.getElementById("selTime").value;
-if (val === "0") { wTime = -1; bTime = -1; updateClocks(); return; }
-const parts = val.split("|");
-wTime = parseInt(parts[0], 10);
-bTime = wTime;
-incTime = parseInt(parts[1], 10);
-updateClocks();
-clockTimer = setInterval(function () {
-if (!matchInProgress) return;
-if (game.turn() === "w") {
-wTime--;
-if (wTime <= 0) { updateClocks(); finishMatch(playerColor === "w" ? "Time Out! You Lost." : "Opponent Flagged! You Win!", playerColor === "w" ? "loss" : "win"); return; }
-} else {
-bTime--;
-if (bTime <= 0) { updateClocks(); finishMatch(playerColor === "b" ? "Time Out! You Lost." : "Opponent Flagged! You Win!", playerColor === "b" ? "loss" : "win"); return; }
+  clearInterval(clockTimer);
+  const val = document.getElementById("selTime").value;
+  if (val === "0") { wTime = -1; bTime = -1; updateClocks(); return; }
+  const parts = val.split("|");
+  wTime = parseInt(parts.at(0), 10);
+  bTime = wTime;
+  incTime = parseInt(parts.at(1), 10);
+  updateClocks();
+  clockTimer = setInterval(function () {
+    if (!matchInProgress) return;
+    if (game.turn() === "w") {
+      wTime--;
+      if (wTime <= 0) { updateClocks(); finishMatch(playerColor === "w" ? "Time Out! You Lost." : "Opponent Flagged! You Win!", playerColor === "w" ? "loss" : "win"); return; }
+    } else {
+      bTime--;
+      if (bTime <= 0) { updateClocks(); finishMatch(playerColor === "b" ? "Time Out! You Lost." : "Opponent Flagged! You Win!", playerColor === "b" ? "loss" : "win"); return; }
+    }
+    updateClocks();
+  }, 1000);
 }
-updateClocks();
-}, 1000);
-}
+
 function setupMatch(newMode) {
-mode = newMode;
-matchInProgress = true;
-reviewMode = false;
-document.getElementById("reviewBar").style.display = "none";
-document.getElementById("btnReview").disabled = true;
-document.getElementById("btnResign").disabled = false;
-document.getElementById("btnUndo").disabled = (mode === "online");
-document.getElementById("navActiveGame").style.display = "block";
-document.getElementById("chatCard").style.display = mode === "online" ? "block" : "none";
-document.getElementById("botName").textContent = "♔ " + profile.username + " (" + profile.elo + ")";
+  mode = newMode;
+  matchInProgress = true;
+  reviewMode = false;
+  document.getElementById("reviewBar").style.display = "none";
+  document.getElementById("btnReview").disabled = true;
+  document.getElementById("btnResign").disabled = false;
+  document.getElementById("btnUndo").disabled = (mode === "online");
+  document.getElementById("navActiveGame").style.display = "block";
+  document.getElementById("chatCard").style.display = mode === "online" ? "block" : "none";
+  document.getElementById("botName").textContent = "♔ " + profile.username + " (" + profile.elo + ")";
 const c = document.getElementById("selColor").value;
 playerColor = c === "r" ? (Math.random() < 0.5 ? "w" : "b") : c;
 game = new Chess();
@@ -512,7 +536,7 @@ if (!hist.length) return;
 reviewMode = true;
 updateEvalVisibility();
 const replay = new Chess();
-reviewFrames = [{ board: replay.board(), note: "Starting Position" }];
+reviewFrames = new Array({ board: replay.board(), note: "Starting Position" });
 const coach = document.getElementById("selCoach").value;
 let goodMoves = 0;
 hist.forEach(function (m, i) {
@@ -534,12 +558,12 @@ const acc = Math.round((goodMoves / hist.length) * 100);
 document.getElementById("revAccuracy").textContent = "Match Accuracy: " + acc + "%";
 document.getElementById("reviewBar").style.display = "block";
 reviewIdx = reviewFrames.length - 1;
-document.getElementById("revNote").textContent = reviewFrames[reviewIdx].note;
+document.getElementById("revNote").textContent = reviewFrames.at(reviewIdx).note;
 renderBoard();
 };
 window.stepReview = function (dir) {
 reviewIdx = Math.max(0, Math.min(reviewFrames.length - 1, reviewIdx + dir));
-document.getElementById("revNote").textContent = reviewFrames[reviewIdx].note;
+document.getElementById("revNote").textContent = reviewFrames.at(reviewIdx).note;
 renderBoard();
 };
 window.registerUser = async function () {
@@ -697,8 +721,7 @@ const box = document.getElementById("achBox");
 box.innerHTML = "";
 ACHIEVEMENTS.forEach(function (a) {
 const card = document.createElement("div");
-card.className = "ach" + (profile.achievements.includes(
-a.id) ? " on" : "");
+card.className = "ach" + (profile.achievements.includes(a.id) ? " on" : "");
 const h = document.createElement("div");
 h.style.fontWeight = "700";
 h.textContent = a.title;
