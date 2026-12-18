@@ -69,8 +69,10 @@ const ACHIEVEMENTS = [
 
 let game = new Chess();
 let selectedBot = BOTS[9];
+let activeMatchBot = BOTS[9];
 let playerColor = "w";
 let mode = "bot";
+let matchInProgress = false;
 let onlineRoomId = null;
 let incomingInvite = null;
 let selectedSq = null;
@@ -78,6 +80,7 @@ let pendingPromo = null;
 let reviewMode = false;
 let reviewFrames = [];
 let reviewIdx = 0;
+let wTime = 0, bTime = 0, incTime = 0, clockTimer = null;
 
 let profile = JSON.parse(localStorage.getItem("lxc_profile") || "null") || {
   uid: null, username: "Guest", elo: 1200, defeated: [], achievements: [], archive: []
@@ -128,12 +131,21 @@ window.applyTheme = function () {
   renderBoard();
 };
 
+const PIECE_PATHS = {
+  p: "M32 82 L68 82 L64 73 L36 73 Z M39 73 L43 48 L57 48 L61 73 Z M50 22 A14 14 0 1 0 50 50 A14 14 0 1 0 50 22 Z",
+  r: "M27 82 L73 82 L68 72 L32 72 Z M35 72 L38 38 L62 38 L65 72 Z M31 38 L31 22 L40 22 L40 29 L46 29 L46 22 L54 22 L54 29 L60 29 L60 22 L69 22 L69 38 Z",
+  n: "M27 82 L73 82 L68 72 L32 72 Z M36 72 L36 48 L28 38 L44 20 L65 30 L69 48 L54 50 L64 72 Z",
+  b: "M27 82 L73 82 L68 72 L32 72 Z M36 72 L42 46 L58 46 L64 72 Z M50 18 C36 28 36 44 50 48 C64 44 64 28 50 18 Z M50 10 A5 5 0 1 0 50 20 A5 5 0 1 0 50 10 Z",
+  q: "M26 82 L74 82 L69 72 L31 72 Z M33 72 L24 32 L40 46 L50 24 L60 46 L76 32 L67 72 Z",
+  k: "M26 82 L74 82 L69 72 L31 72 Z M34 72 L32 38 L68 38 L66 72 Z M47 14 L53 14 L53 38 L47 38 Z M40 21 L60 21 L60 27 L40 27 Z"
+};
+
 function createPieceSvg(type, color) {
   const style = document.getElementById("selPieces").value;
   const isW = color === "w";
-  let fill = isW ? "#FFFDF9" : "#2B2927";
-  let stroke = isW ? "#222" : "#DDD";
-  let accent = "#81B64C";
+  let fill = isW ? "#FAF8F2" : "#25272D";
+  let stroke = isW ? "#222226" : "#DCDCE2";
+  let accent = isW ? "#D6CFC2" : "#555966";
 
   if (style === "ddlc") {
     fill = isW ? "#FFF0F6" : "#3B1E40";
@@ -150,99 +162,96 @@ function createPieceSvg(type, color) {
   svg.setAttribute("class", "piece");
   svg.setAttribute("viewBox", "0 0 100 100");
 
-  const base = document.createElementNS(ns, "path");
-  base.setAttribute("d", "M26 84 L74 84 L68 74 L32 74 Z");
-  base.setAttribute("fill", fill);
-  base.setAttribute("stroke", stroke);
-  base.setAttribute("stroke-width", "4");
+  const shape = document.createElementNS(ns, "path");
+  shape.setAttribute("d", PIECE_PATHS[type]);
+  shape.setAttribute("fill", fill);
+  shape.setAttribute("stroke", stroke);
+  shape.setAttribute("stroke-width", "4.2");
+  shape.setAttribute("stroke-linejoin", "round");
+  svg.appendChild(shape);
 
-  const body = document.createElementNS(ns, "path");
-  body.setAttribute("d", "M35 74 L41 44 L59 44 L65 74 Z");
-  body.setAttribute("fill", fill);
-  body.setAttribute("stroke", stroke);
-  body.setAttribute("stroke-width", "4");
-
-  const head = document.createElementNS(ns, "circle");
-  head.setAttribute("cx", "50");
-  head.setAttribute("cy", "30");
-  head.setAttribute("r", "15");
-  head.setAttribute("fill", accent);
-  head.setAttribute("stroke", stroke);
-  head.setAttribute("stroke-width", "4");
-
-  const txt = document.createElementNS(ns, "text");
-  txt.setAttribute("x", "50");
-  txt.setAttribute("y", "66");
-  txt.setAttribute("text-anchor", "middle");
-  txt.setAttribute("font-size", "16");
-  txt.setAttribute("font-weight", "900");
-  txt.setAttribute("fill", stroke);
-  txt.textContent = type.toUpperCase();
-
-  svg.appendChild(base);
-  svg.appendChild(body);
-  svg.appendChild(head);
-
-  if (style === "ddlc") {
+  if (style === "ddlc" || style === "custom") {
     const bow = document.createElementNS(ns, "polygon");
-    bow.setAttribute("points", "50,48 34,40 37,54 50,48 66,40 63,54");
+    bow.setAttribute("points", "50,64 34,56 37,70 50,64 66,56 63,70");
     bow.setAttribute("fill", accent);
     bow.setAttribute("stroke", stroke);
-    bow.setAttribute("stroke-width", "2");
+    bow.setAttribute("stroke-width", "2.2");
     svg.appendChild(bow);
   }
-
-  svg.appendChild(txt);
   return svg;
 }
 
-function renderBoard() {
-  const boardEl = document.getElementById("board");
-  boardEl.innerHTML = "";
-  const state = reviewMode ? reviewFrames[reviewIdx].board : game.board();
-  const legal = (!reviewMode && selectedSq)
-    ? game.moves({ square: selectedSq, verbose: true }).map(function (m) { return m.to; })
-    : [];
-  const hist = game.history({ verbose: true });
-  const last = hist.length ? hist[hist.length - 1] : null;
-
+function updateMaterialAndCaptures() {
+  const start = { p: 8, n: 2, b: 2, r: 2, q: 1 };
+  const curW = { p: 0, n: 0, b: 0, r: 0, q: 0 };
+  const curB = { p: 0, n: 0, b: 0, r: 0, q: 0 };
+  const b = game.board();
   for (let r = 0; r < 8; r++) {
     for (let c = 0; c < 8; c++) {
-      const br = playerColor === "w" ? r : 7 - r;
-      const bc = playerColor === "w" ? c : 7 - c;
-      const sqName = "abcdefgh"[bc] + (8 - br);
-      const cell = state[br][bc];
-
-      const div = document.createElement("div");
-      div.className = "sq " + ((br + bc) % 2 === 0 ? "light" : "dark");
-      if (last && (last.from === sqName || last.to === sqName)) div.classList.add("last");
-      if (selectedSq === sqName) div.classList.add("sel");
-      if (cell && cell.type === "k" && game.in_check() && cell.color === game.turn()) div.classList.add("check");
-
-      if (cell) div.appendChild(createPieceSvg(cell.type, cell.color));
-      if (legal.includes(sqName)) {
-        const dot = document.createElement("div");
-        dot.className = "dot";
-        div.appendChild(dot);
-      }
-      div.onclick = function () { onSquareTap(sqName); };
-      boardEl.appendChild(div);
+      const cell = b[r][c];
+      if (!cell || cell.type === "k") continue;
+      if (cell.color === "w") curW[cell.type]++;
+      else curB[cell.type]++;
     }
   }
-  updateOpening();
+  const iconsW = { q: "♕", r: "♖", b: "♗", n: "♘", p: "♙" };
+  const iconsB = { q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+  const pts = { q: 9, r: 5, b: 3, n: 3, p: 1 };
+  let wLost = "", bLost = "", wScore = 0, bScore = 0;
+  ["q", "r", "b", "n", "p"].forEach(function (t) {
+    for (let i = 0; i < Math.max(0, start[t] - curW[t]); i++) wLost += iconsW[t];
+    for (let i = 0; i < Math.max(0, start[t] - curB[t]); i++) bLost += iconsB[t];
+    wScore += curW[t] * pts[t];
+    bScore += curB[t] * pts[t];
+  });
+  const diff = wScore - bScore;
+  const wCapStr = bLost + (diff > 0 ? " +" + diff : "");
+  const bCapStr = wLost + (diff < 0 ? " +" + (-diff) : "");
+  document.getElementById("botCap").textContent = playerColor === "w" ? wCapStr : bCapStr;
+document.getElementById("topCap").textContent = playerColor === "w" ? bCapStr : wCapStr;
 }
-
+function renderBoard() {
+const boardEl = document.getElementById("board");
+boardEl.innerHTML = "";
+const state = reviewMode ? reviewFrames[reviewIdx].board : game.board();
+const legal = (!reviewMode && matchInProgress && selectedSq)
+? game.moves({ square: selectedSq, verbose: true }).map(function (m) { return m.to; })
+: [];
+const hist = game.history({ verbose: true });
+const last = hist.length ? hist[hist.length - 1] : null;
+for (let r = 0; r < 8; r++) {
+for (let c = 0; c < 8; c++) {
+const br = playerColor === "w" ? r : 7 - r;
+const bc = playerColor === "w" ? c : 7 - c;
+const sqName = "abcdefgh"[bc] + (8 - br);
+const cell = state[br][bc];
+const div = document.createElement("div");
+div.className = "sq " + ((br + bc) % 2 === 0 ? "light" : "dark");
+if (last && (last.from === sqName || last.to === sqName)) div.classList.add("last");
+if (selectedSq === sqName) div.classList.add("sel");
+if (cell && cell.type === "k" && game.in_check() && cell.color === game.turn()) div.classList.add("check");
+if (cell) div.appendChild(createPieceSvg(cell.type, cell.color));
+if (legal.includes(sqName)) {
+const dot = document.createElement("div");
+dot.className = "dot";
+div.appendChild(dot);
+}
+div.onclick = function () { onSquareTap(sqName); };
+boardEl.appendChild(div);
+}
+}
+updateOpening();
+updateMaterialAndCaptures();
+}
 function onSquareTap(sq) {
-  if (reviewMode || game.game_over()) return;
-  if (mode === "bot" && game.turn() !== playerColor) return;
-  if (mode === "online" && game.turn() !== playerColor) return;
-
-  const piece = game.get(sq);
-  if (selectedSq) {
-    const moves = game.moves({ square: selectedSq, verbose: true });
-    const match = moves.find(function (m) { return m.to === sq; });
-    if (match) {
-
+if (!matchInProgress || reviewMode || game.game_over()) return;
+if (mode === "bot" && game.turn() !== playerColor) return;
+if (mode === "online" && game.turn() !== playerColor) return;
+const piece = game.get(sq);
+if (selectedSq) {
+const moves = game.moves({ square: selectedSq, verbose: true });
+const match = moves.find(function (m) { return m.to === sq; });
+if (match) {
 if (match.flags.includes("p")) {
 pendingPromo = { from: selectedSq, to: sq };
 toggleModal("promoModal", true);
@@ -269,6 +278,11 @@ pendingPromo = null;
 function executeMove(moveObj) {
 const res = game.move(moveObj);
 if (!res) return;
+if (wTime > 0) {
+if (res.color === "w") wTime += incTime;
+else bTime += incTime;
+updateClocks();
+}
 selectedSq = null;
 updateEvalBar();
 renderBoard();
@@ -277,8 +291,9 @@ db.ref("rooms/" + onlineRoomId).update({ fen: game.fen(), lastMove: moveObj, pgn
 }
 if (checkEndState()) return;
 if (mode === "bot" && game.turn() !== playerColor) {
-document.getElementById("statusTxt").textContent = selectedBot.name + " is thinking...";
+document.getElementById("statusTxt").textContent = activeMatchBot.name + " is thinking...";
 setTimeout(function () {
+if (!matchInProgress) return;
 const aiMove = pickBotMove();
 if (aiMove) game.move(aiMove);
 updateEvalBar();
@@ -335,13 +350,13 @@ return best;
 function pickBotMove() {
 const moves = game.moves({ verbose: true });
 if (!moves.length) return null;
-if (Math.random() < selectedBot.blunder) return moves[Math.floor(Math.random() * moves.length)];
+if (Math.random() < activeMatchBot.blunder) return moves[Math.floor(Math.random() * moves.length)];
 const aiWhite = game.turn() === "w";
 let bestMove = moves[0];
 let bestVal = aiWhite ? -Infinity : Infinity;
 for (let i = 0; i < moves.length; i++) {
 game.move(moves[i]);
-const val = minimax(game, selectedBot.depth - 1, -Infinity, Infinity, !aiWhite);
+const val = minimax(game, activeMatchBot.depth - 1, -Infinity, Infinity, !aiWhite);
 game.undo();
 if (aiWhite ? val > bestVal : val < bestVal) { bestVal = val; bestMove = moves[i]; }
 }
@@ -361,68 +376,131 @@ if (hist.startsWith(seq)) found = OPENINGS[seq];
 });
 document.getElementById("openingTxt").textContent = hist ? found : "Starting Position";
 }
-function checkEndState() {
-if (!game.game_over()) return false;
+function finishMatch(resultText, outcome) {
+matchInProgress = false;
+selectedSq = null;
+clearInterval(clockTimer);
+document.getElementById("btnResign").disabled = true;
+document.getElementById("btnUndo").disabled = true;
 document.getElementById("btnReview").disabled = false;
-let msg = "Draw!";
-let won = false;
-if (game.in_checkmate()) {
-won = game.turn() !== playerColor;
-msg = won ? "Checkmate! You Win!" : "Checkmate! You Lost.";
+document.getElementById("navActiveGame").style.display = "none";
+let eloDelta = 0;
+if (mode === "bot" || mode === "online") {
+const oppElo = mode === "bot" ? activeMatchBot.elo : 1200;
+const expected = 1 / (1 + Math.pow(10, (oppElo - profile.elo) / 400));
+const score = outcome === "win" ? 1 : (outcome === "draw" ? 0.5 : 0);
+eloDelta = Math.round(32 * (score - expected));
+profile.elo = Math.max(100, profile.elo + eloDelta);
 }
-document.getElementById("statusTxt").textContent = msg;
-if (won) {
+const deltaStr = eloDelta !== 0 ? " (" + (eloDelta > 0 ? "+" : "") + eloDelta + " Elo)" : "";
+document.getElementById("statusTxt").textContent = resultText + deltaStr;
+if (outcome === "win") {
 unlockAchievement("first_win");
 if (document.getElementById("selBoard").value === "ddlc") unlockAchievement("ddlc_win");
 if (mode === "bot") {
-if (!profile.defeated.includes(selectedBot.elo)) profile.defeated.push(selectedBot.elo);
-if (selectedBot.elo >= 1500) unlockAchievement("club_1500");
-if (selectedBot.elo >= 2600) unlockAchievement("gm_2600");
-profile.elo += 12;
+if (!profile.defeated.includes(activeMatchBot.elo)) profile.defeated.push(activeMatchBot.elo);
+if (activeMatchBot.elo >= 1500) unlockAchievement("club_1500");
+if (activeMatchBot.elo >= 2600) unlockAchievement("gm_2600");
 renderBotList();
 }
 }
 if (mode === "online") unlockAchievement("online_gg");
-profile.archive.unshift(new Date().toLocaleDateString() + " - " + (mode === "bot" ? selectedBot.name : "Match") + " - " + msg);
+profile.archive.unshift(new Date().toLocaleDateString() + " - " + (mode === "bot" ? activeMatchBot.name : "Match") + " - " + resultText + deltaStr);
 saveProfile();
+renderBoard();
+}
+function checkEndState() {
+if (!game.game_over()) return false;
+if (game.in_checkmate()) {
+const won = game.turn() !== playerColor;
+finishMatch(won ? "Checkmate! You Win!" : "Checkmate! You Lost.", won ? "win" : "loss");
+} else {
+finishMatch("Draw!", "draw");
+}
 return true;
+}
+function fmtClock(sec) {
+if (sec <= 0) return "0:00";
+const m = Math.floor(sec / 60);
+const s = sec % 60;
+return m + ":" + (s < 10 ? "0" : "") + s;
+}
+function updateClocks() {
+const topEl = document.getElementById("topClock");
+const botEl = document.getElementById("botClock");
+if (wTime === -1) { topEl.textContent = "∞"; botEl.textContent = "∞"; return; }
+topEl.textContent = fmtClock(playerColor === "w" ? bTime : wTime);
+botEl.textContent = fmtClock(playerColor === "w" ? wTime : bTime);
+}
+function startClocks() {
+clearInterval(clockTimer);
+const val = document.getElementById("selTime").value;
+if (val === "0") { wTime = -1; bTime = -1; updateClocks(); return; }
+const parts = val.split("|");
+wTime = parseInt(parts[0], 10);
+bTime = wTime;
+incTime = parseInt(parts[1], 10);
+updateClocks();
+clockTimer = setInterval(function () {
+if (!matchInProgress) return;
+if (game.turn() === "w") {
+wTime--;
+if (wTime <= 0) { updateClocks(); finishMatch(playerColor === "w" ? "Time Out! You Lost." : "Opponent Flagged! You Win!", playerColor === "w" ? "loss" : "win"); return; }
+} else {
+bTime--;
+if (bTime <= 0) { updateClocks(); finishMatch(playerColor === "b" ? "Time Out! You Lost." : "Opponent Flagged! You Win!", playerColor === "b" ? "loss" : "win"); return; }
+}
+updateClocks();
+}, 1000);
 }
 function setupMatch(newMode) {
 mode = newMode;
+matchInProgress = true;
 reviewMode = false;
 document.getElementById("reviewBar").style.display = "none";
 document.getElementById("btnReview").disabled = true;
+document.getElementById("btnResign").disabled = false;
+document.getElementById("btnUndo").disabled = (mode === "online");
+document.getElementById("navActiveGame").style.display = "block";
 document.getElementById("chatCard").style.display = mode === "online" ? "block" : "none";
+document.getElementById("botName").textContent = "♔ " + profile.username + " (" + profile.elo + ")";
 const c = document.getElementById("selColor").value;
 playerColor = c === "r" ? (Math.random() < 0.5 ? "w" : "b") : c;
 game = new Chess();
 selectedSq = null;
+document.getElementById("statusTxt").textContent = "Your Turn";
 updateEvalVisibility();
 updateEvalBar();
+startClocks();
 renderBoard();
-goPage("p-game");
+goPage("p-game", document.getElementById("navActiveGame"));
 if (mode === "bot" && playerColor === "b") {
-setTimeout(function () { game.move(pickBotMove()); renderBoard(); }, 300);
+setTimeout(function () { if (matchInProgress) { game.move(pickBotMove()); renderBoard(); } }, 300);
 }
 }
 window.startBotGame = function () {
-document.getElementById("topName").textContent = selectedBot.avatar + " " + selectedBot.name + " (" + selectedBot.elo + ")";
+if (matchInProgress && !confirm("Abandon current match and start a new game against " + selectedBot.name + "?")) return;
+activeMatchBot = selectedBot;
+document.getElementById("topName").textContent = activeMatchBot.avatar + " " + activeMatchBot.name + " (" + activeMatchBot.elo + ")";
 setupMatch("bot");
 };
 window.startLocal2P = function () {
-document.getElementById("topName").textContent = "Player 2";
+if (matchInProgress && !confirm("Abandon current match and start Pass & Play?")) return;
+document.getElementById("topName").textContent = "👥 Player 2";
 setupMatch("local");
 };
 window.undoMove = function () {
-if (mode === "online" || reviewMode) return;
+if (!matchInProgress || mode === "online" || reviewMode) return;
 game.undo();
 if (mode === "bot") game.undo();
 renderBoard();
 };
 window.resignGame = function () {
-if (game.game_over()) return;
-document.getElementById("statusTxt").textContent = "You Resigned.";
-document.getElementById("btnReview").disabled = false;
+if (!matchInProgress || reviewMode) return;
+if (mode === "online" && onlineRoomId) {
+db.ref("rooms/" + onlineRoomId).update({ resignedBy: profile.username });
+}
+finishMatch("You Resigned.", "loss");
 };
 window.copyPgn = function () {
 navigator.clipboard.writeText(game.pgn());
@@ -484,6 +562,8 @@ try {
 const cred = await auth.signInWithEmailAndPassword(u.toLowerCase() + "@lxc.chess", p);
 profile.uid = cred.user.uid;
 profile.username = u;
+const snap = await db.ref("users/" + u.toLowerCase()).get();
+if (snap.exists() && snap.val().elo) profile.elo = snap.val().elo;
 saveProfile();
 toggleModal("authModal", false);
 listenForInvites();
@@ -508,10 +588,10 @@ Object.values(data).forEach(function (fname) {
 const row = document.createElement("div");
 row.className = "bot-row";
 const lbl = document.createElement("span");
-lbl.textContent = "Online: " + fname;
+lbl.textContent = "🟢 " + fname;
 const btn = document.createElement("button");
 btn.className = "btn btn-sm";
-btn.textContent = "Challenge";
+btn.textContent = "⚔ Challenge";
 btn.onclick = function () { challengeFriend(fname); };
 row.appendChild(lbl);
 row.appendChild(btn);
@@ -553,11 +633,15 @@ function joinOnlineRoom(roomId, color, oppName) {
 onlineRoomId = roomId;
 setupMatch("online");
 playerColor = color;
-document.getElementById("topName").textContent = oppName + " (Online)";
+document.getElementById("topName").textContent = "🟢 " + oppName + " (Online)";
 renderBoard();
 db.ref("rooms/" + roomId).on("value", function (snap) {
 const data = snap.val();
 if (!data) return;
+if (data.resignedBy && data.resignedBy !== profile.username && matchInProgress) {
+finishMatch(data.resignedBy + " Resigned! You Win!", "win");
+return;
+}
 if (data.fen && data.fen !== game.fen()) {
 game.load(data.fen);
 renderBoard();
@@ -594,7 +678,7 @@ if (profile.defeated.includes(b.elo)) {
 const badge = document.createElement("span");
 badge.style.color = "var(--green)";
 badge.style.fontWeight = "800";
-badge.textContent = "BEATEN";
+badge.textContent = "✔ BEATEN";
 div.appendChild(badge);
 }
 div.onclick = function () {
@@ -613,7 +697,8 @@ const box = document.getElementById("achBox");
 box.innerHTML = "";
 ACHIEVEMENTS.forEach(function (a) {
 const card = document.createElement("div");
-card.className = "ach" + (profile.achievements.includes(a.id) ? " on" : "");
+card.className = "ach" + (profile.achievements.includes(
+a.id) ? " on" : "");
 const h = document.createElement("div");
 h.style.fontWeight = "700";
 h.textContent = a.title;
@@ -640,16 +725,19 @@ arch.appendChild(row);
 function saveProfile() {
 localStorage.setItem("lxc_profile", JSON.stringify(profile));
 document.getElementById("hdrUser").textContent = profile.username + " (" + profile.elo + ")";
+if (profile.uid && db) {
+db.ref("users/" + profile.username.toLowerCase()).update({ elo: profile.elo });
+}
 }
 if (auth) {
-  auth.onAuthStateChanged(function (user) {
-    if (user) {
-      profile.uid = user.uid;
-      saveProfile();
-      loadFriends();
-      listenForInvites();
-    }
-  });
+auth.onAuthStateChanged(function (user) {
+if (user) {
+profile.uid = user.uid;
+saveProfile();
+loadFriends();
+listenForInvites();
+}
+});
 }
 saveProfile();
 renderBotList();
