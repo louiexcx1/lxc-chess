@@ -88,10 +88,13 @@
           <select id="selTime"><option value="0">No Timer</option><option value="60|0">Bullet (1+0)</option><option value="180|2">Blitz (3+2)</option><option value="600|0">Rapid (10+0)</option></select>
           <select id="selColor"><option value="w">♔ White</option><option value="b">♚ Black</option><option value="r">🎲 Random</option></select>
         </div>
-        <button class="btn" onclick="startBotGame()">▶ Play vs <span id="lblBotBtn">Maya (1000)</span></button>
-        <div class="row">
-          <button class="btn btn-gold" onclick="startDailyPuzzle()">🧩 Daily Puzzle</button>
-          <button class="btn btn-sec" onclick="startLocal2P()">👥 Pass & Play</button>
+     <button class="btn" onclick="startBotGame()">▶ Play vs <span id="lblBotBtn">Maya (1000)</span></button>
+     <div class="row">
+       <button class="btn btn-gold" onclick="startDailyPuzzle()">📅 Daily Puzzle</button>
+       <button class="btn btn-gold" onclick="startNormalPuzzle()">🧩 Normal Puzzle</button>
+     </div>
+     <button class="btn btn-sec" onclick="startLocal2P()">👥 Pass & Play (2 Players)</button>
+     <button class="btn btn-ddlc" onclick="setDdlcTheme()" style="margin-bottom:0;">🌸 Equip DDLC Theme & Pieces</button>
         </div>
         <button class="btn btn-ddlc" onclick="setDdlcTheme()" style="margin-bottom:0;">🌸 Equip DDLC Theme & Pieces</button>
       </div>
@@ -168,10 +171,11 @@
       </div>
     </div>
 
-    <div id="p-trophies" class="page">
-      <div class="card"><h2>🏆 Achievements</h2><div id="achBox"></div></div>
-      <div class="card"><h2>📜 Match Archive</h2><div id="archiveBox" style="font-size:0.85rem;color:#ccc;">No games yet.</div></div>
-    </div>
+ <div id="p-trophies" class="page">
+   <div class="card"><h2>📊 Ratings by Time Control</h2><div id="ratingsBox" style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;"></div></div>
+   <div class="card"><h2>🏆 Achievements</h2><div id="achBox"></div></div>
+   <div class="card"><h2>📜 Match Archive</h2><div id="archiveBox" style="font-size:0.85rem;color:#ccc;">No games yet.</div></div>
+ </div>
 
     <div id="p-settings" class="page">
       <div class="card">
