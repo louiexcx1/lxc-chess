@@ -48,6 +48,13 @@ const BOTS = new Array(
   { elo: 3000, name: "OMEGA-LXC", avatar: "🤖", tier: 5, depth: 4, blunder: 0.0 }
 );
 
+const PUZZLES = new Array(
+  { fen: "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4", sol: "Qxf7#", title: "Scholar's Mate Finish (Mate in 1)" },
+  { fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1", sol: "Rd8#", title: "Back Rank Checkmate (Mate in 1)" },
+  { fen: "r2qkb1r/pp2nppp/3p4/2pNN1B1/2BnP3/3P4/PPP2PPP/R2bK2R w KQkq - 1 9", sol: "Nf6+", title: "Légal's Tactical Strike (Find the Fork/Check)" },
+  { fen: "r1b1k2r/ppppqppp/2n5/4P3/2B5/5N2/PPP2PPP/RN1Q1RK1 b kq - 0 7", sol: "Nxe5", title: "Win the Center Pawn" }
+);
+
 const OPENINGS = {
   "e4 e5 Nf3 Nc6 Bc4": "Italian Game",
   "e4 e5 Nf3 Nc6 Bb5": "Ruy Lopez",
@@ -62,6 +69,7 @@ const OPENINGS = {
 const ACHIEVEMENTS = new Array(
   { id: "first_win", title: "First Victory", desc: "Win your first game on LXC.chess" },
   { id: "ddlc_win", title: "Literature Club President", desc: "Win a match using the DDLC theme & pieces" },
+  { id: "puzzle_master", title: "Tactical Sharpness", desc: "Solve a Daily Tactical Puzzle" },
   { id: "club_1500", title: "Club Tactician", desc: "Defeat a 1500+ Elo bot" },
   { id: "gm_2600", title: "Grandmaster Slayer", desc: "Defeat a 2600+ Elo bot" },
   { id: "online_gg", title: "Friendly Rivalry", desc: "Complete an online match with a friend" }
@@ -72,6 +80,7 @@ let selectedBot = BOTS.at(9);
 let activeMatchBot = BOTS.at(9);
 let playerColor = "w";
 let mode = "bot";
+let puzzleTarget = "";
 let matchInProgress = false;
 let onlineRoomId = null;
 let incomingInvite = null;
@@ -83,8 +92,77 @@ let reviewIdx = 0;
 let wTime = 0, bTime = 0, incTime = 0, clockTimer = null;
 
 let profile = JSON.parse(localStorage.getItem("lxc_profile") || "null") || {
-  uid: null, username: "Guest", elo: 1200, defeated: new Array(), achievements: new Array(), archive: new Array()
+  uid: null, username: "Guest", elo: 1200, streak: 0, defeated: new Array(), achievements: new Array(), archive: new Array()
 };
+
+// --- BUILT-IN WEB AUDIO SOUND ENGINE ---
+let audioCtx = null;
+function playSfx(kind) {
+  const chk = document.getElementById("chkSound");
+  if (chk && !chk.checked) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    const now = audioCtx.currentTime;
+    if (kind === "move") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(190, now);
+      osc.frequency.exponentialRampToValueAtTime(95, now + 0.06);
+      gain.gain.setValueAtTime(0.18, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      osc.start(now); osc.stop(now + 0.07);
+    } else if (kind === "capture") {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(150, now);
+      osc.frequency.exponentialRampToValueAtTime(55, now + 0.11);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.start(now); osc.stop(now + 0.12);
+    } else if (kind === "check") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.setValueAtTime(660, now + 0.08);
+      gain.gain.setValueAtTime(0.2, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.start(now); osc.stop(now + 0.22);
+    } else if (kind === "win") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(440, now);
+      osc.frequency.setValueAtTime(554, now + 0.1);
+      osc.frequency.setValueAtTime(659, now + 0.2);
+      gain.gain.setValueAtTime(0.22, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+      osc.start(now); osc.stop(now + 0.45);
+    }
+  } catch (e) {}
+}
+
+function setBotQuote(event) {
+  const bubble = document.getElementById("botSpeech");
+  if (!bubble) return;
+  const ddlc = document.getElementById("selBoard").value === "ddlc";
+  const lines = {
+    start: ddlc
+      ? "\"Welcome to the Literature Club! Let's write a poem on the 64 squares~\""
+      : "\"Good luck! Show me what you've got.\"",
+    capture: ddlc
+      ? "\"Ehehe~ That piece belongs in my poem now!\""
+      : "\"Ooh, nice exchange! Things are heating up.\"",
+    check: ddlc
+      ? "\"Careful! Your King's heart is beating fast—Check!\""
+      : "\"Check! Watch your King closely.\"",
+    win: ddlc
+      ? "\"Amazing match! You're a true Literature Club Grandmaster~\""
+      : "\"Well played! You earned that victory.\"",
+    loss: ddlc
+      ? "\"Don't worry, every great writer revises their draft. Rematch?\""
+      : "\"Good game! Want to run it back?\""
+  };
+  bubble.textContent = lines[event] || lines.start;
+}
 
 window.goPage = function (id, btn) {
   document.querySelectorAll(".page").forEach(function (p) { p.classList.remove("active"); });
@@ -114,6 +192,7 @@ window.setDdlcTheme = function () {
   document.getElementById("selBoard").value = "ddlc";
   document.getElementById("selPieces").value = "ddlc";
   applyTheme();
+  playSfx("win");
   alert("Doki Doki Literature Club theme & pieces equipped!");
 };
 
@@ -130,7 +209,6 @@ window.applyTheme = function () {
   }
   renderBoard();
 };
-
 const PIECE_PATHS = {
   p: "M32 82 L68 82 L64 73 L36 73 Z M39 73 L43 48 L57 48 L61 73 Z M50 22 A14 14 0 1 0 50 50 A14 14 0 1 0 50 22 Z",
   r: "M27 82 L73 82 L68 72 L32 72 Z M35 72 L38 38 L62 38 L65 72 Z M31 38 L31 22 L40 22 L40 29 L46 29 L46 22 L54 22 L54 29 L60 29 L60 22 L69 22 L69 38 Z",
@@ -210,6 +288,22 @@ function updateMaterialAndCaptures() {
   document.getElementById("botCap").textContent = playerColor === "w" ? wCapStr : bCapStr;
   document.getElementById("topCap").textContent = playerColor === "w" ? bCapStr : wCapStr;
 }
+
+function updateMoveStrip() {
+  const strip = document.getElementById("moveStrip");
+  if (!strip) return;
+  strip.innerHTML = "";
+  const hist = game.history();
+  for (let i = 0; i < hist.length; i += 2) {
+    const pill = document.createElement("span");
+    pill.className = "move-pill";
+    const num = Math.floor(i / 2) + 1;
+    pill.textContent = num + ". " + hist.at(i) + (hist.at(i + 1) ? " " + hist.at(i + 1) : "");
+    strip.appendChild(pill);
+  }
+  strip.scrollLeft = strip.scrollWidth;
+}
+
 function renderBoard() {
   const boardEl = document.getElementById("board");
   boardEl.innerHTML = "";
@@ -226,18 +320,34 @@ function renderBoard() {
       const bc = playerColor === "w" ? c : 7 - c;
       const sqName = "abcdefgh".charAt(bc) + (8 - br);
       const cell = state.at(br).at(bc);
+      const isLight = (br + bc) % 2 === 0;
 
       const div = document.createElement("div");
-      div.className = "sq " + ((br + bc) % 2 === 0 ? "light" : "dark");
+      div.className = "sq " + (isLight ? "light" : "dark");
       if (last && (last.from === sqName || last.to === sqName)) div.classList.add("last");
       if (selectedSq === sqName) div.classList.add("sel");
       if (cell && cell.type === "k" && game.in_check() && cell.color === game.turn()) div.classList.add("check");
 
+      if (c === 0) {
+        const cr = document.createElement("span");
+        cr.className = "coord-r";
+        cr.style.color = isLight ? "var(--dark)" : "var(--light)";
+        cr.textContent = String(8 - br);
+        div.appendChild(cr);
+      }
+      if (r === 7) {
+        const cf = document.createElement("span");
+        cf.className = "coord-f";
+        cf.style.color = isLight ? "var(--dark)" : "var(--light)";
+        cf.textContent = "abcdefgh".charAt(bc);
+        div.appendChild(cf);
+      }
+
       if (cell) div.appendChild(createPieceSvg(cell.type, cell.color));
       if (legal.includes(sqName)) {
-        const dot = document.createElement("div");
-        dot.className = "dot";
-        div.appendChild(dot);
+        const marker = document.createElement("div");
+        marker.className = cell ? "cap-ring" : "dot";
+        div.appendChild(marker);
       }
       div.onclick = function () { onSquareTap(sqName); };
       boardEl.appendChild(div);
@@ -245,6 +355,7 @@ function renderBoard() {
   }
   updateOpening();
   updateMaterialAndCaptures();
+  updateMoveStrip();
 }
 
 function onSquareTap(sq) {
@@ -285,6 +396,10 @@ window.finishPromo = function (promoPiece) {
 function executeMove(moveObj) {
   const res = game.move(moveObj);
   if (!res) return;
+  if (game.in_check()) { playSfx("check"); setBotQuote("check"); }
+  else if (res.captured) { playSfx("capture"); setBotQuote("capture"); }
+  else { playSfx("move"); }
+
   if (wTime > 0) {
     if (res.color === "w") wTime += incTime;
     else bTime += incTime;
@@ -293,6 +408,18 @@ function executeMove(moveObj) {
   selectedSq = null;
   updateEvalBar();
   renderBoard();
+
+  if (mode === "puzzle") {
+    if (res.san === puzzleTarget || game.in_checkmate()) {
+      unlockAchievement("puzzle_master");
+      finishMatch("Puzzle Solved! Brilliant Tactic!", "win");
+    } else {
+      game.undo();
+      renderBoard();
+      document.getElementById("statusTxt").textContent = "Not quite! Try another tactical move.";
+    }
+    return;
+  }
 
   if (mode === "online" && onlineRoomId) {
     db.ref("rooms/" + onlineRoomId).update({ fen: game.fen(), lastMove: moveObj, pgn: game.pgn() });
@@ -305,7 +432,12 @@ function executeMove(moveObj) {
     setTimeout(function () {
       if (!matchInProgress) return;
       const aiMove = pickBotMove();
-      if (aiMove) game.move(aiMove);
+      if (aiMove) {
+        const aiRes = game.move(aiMove);
+        if (game.in_check()) playSfx("check");
+        else if (aiRes && aiRes.captured) playSfx("capture");
+        else playSfx("move");
+      }
       updateEvalBar();
       renderBoard();
       checkEndState();
@@ -349,150 +481,153 @@ function minimax(g, depth, alpha, beta, maxW) {
     return best;
   } else {
     let best = Infinity;
-    for (let i = 0; i < moves.length; i++) {
-      g.move(moves.at(i));
-      best = Math.min(best, minimax(g, depth - 1, alpha, beta, true));
-      g.undo();
-      beta = Math.min(beta, best);
-      if (beta <= alpha) break;
-    }
-    return best;
-  }
+for (let i = 0; i < moves.length; i++) {
+g.move(moves.at(i));
+best = Math.min(best, minimax(g, depth - 1, alpha, beta, true));
+g.undo();
+beta = Math.min(beta, best);
+if (beta <= alpha) break;
 }
-
+return best;
+}
+}
 function pickBotMove() {
-  const moves = game.moves({ verbose: true });
-  if (!moves.length) return null;
-  if (Math.random() < activeMatchBot.blunder) return moves.at(Math.floor(Math.random() * moves.length));
-  const aiWhite = game.turn() === "w";
-  let bestMove = moves.at(0);
-  let bestVal = aiWhite ? -Infinity : Infinity;
-  for (let i = 0; i < moves.length; i++) {
-    game.move(moves.at(i));
-    const val = minimax(game, activeMatchBot.depth - 1, -Infinity, Infinity, !aiWhite);
-    game.undo();
-    if (aiWhite ? val > bestVal : val < bestVal) { bestVal = val; bestMove = moves.at(i); }
-  }
-  return bestMove;
+const moves = game.moves({ verbose: true });
+if (!moves.length) return null;
+if (Math.random() < activeMatchBot.blunder) return moves.at(Math.floor(Math.random() * moves.length));
+const aiWhite = game.turn() === "w";
+let bestMove = moves.at(0);
+let bestVal = aiWhite ? -Infinity : Infinity;
+for (let i = 0; i < moves.length; i++) {
+game.move(moves.at(i));
+const val = minimax(game, activeMatchBot.depth - 1, -Infinity, Infinity, !aiWhite);
+game.undo();
+if (aiWhite ? val > bestVal : val < bestVal) { bestVal = val; bestMove = moves.at(i); }
 }
-
+return bestMove;
+}
 function updateEvalBar() {
-  const cp = evalStatic(game);
-  const pct = Math.max(5, Math.min(95, 50 + cp / 25));
-  document.getElementById("evalFill").style.height = pct + "%";
-  document.getElementById("evalTxt").textContent = (cp >= 0 ? "+" : "") + (cp / 100).toFixed(1);
+const cp = evalStatic(game);
+const pct = Math.max(5, Math.min(95, 50 + cp / 25));
+document.getElementById("evalFill").style.height = pct + "%";
+document.getElementById("evalTxt").textContent = (cp >= 0 ? "+" : "") + (cp / 100).toFixed(1);
 }
-
 function updateOpening() {
-  const hist = game.history().slice(0, 6).join(" ");
-  let found = "Opening Theory";
-  Object.keys(OPENINGS).forEach(function (seq) {
-    if (hist.startsWith(seq)) found = OPENINGS[seq];
-  });
-  document.getElementById("openingTxt").textContent = hist ? found : "Starting Position";
+if (mode === "puzzle") return;
+const hist = game.history().slice(0, 6).join(" ");
+let found = "Opening Theory";
+Object.keys(OPENINGS).forEach(function (seq) {
+if (hist.startsWith(seq)) found = OPENINGS[seq];
+});
+document.getElementById("openingTxt").textContent = hist ? found : "Starting Position";
 }
-
 function finishMatch(resultText, outcome) {
-  matchInProgress = false;
-  selectedSq = null;
-  clearInterval(clockTimer);
-  document.getElementById("btnResign").disabled = true;
-  document.getElementById("btnUndo").disabled = true;
-  document.getElementById("btnReview").disabled = false;
-  document.getElementById("navActiveGame").style.display = "none";
-
-  let eloDelta = 0;
-  if (mode === "bot" || mode === "online") {
-    const oppElo = mode === "bot" ? activeMatchBot.elo : 1200;
-    const expected = 1 / (1 + Math.pow(10, (oppElo - profile.elo) / 400));
-    const score = outcome === "win" ? 1 : (outcome === "draw" ? 0.5 : 0);
-    eloDelta = Math.round(32 * (score - expected));
-    profile.elo = Math.max(100, profile.elo + eloDelta);
-  }
-
-  const deltaStr = eloDelta !== 0 ? " (" + (eloDelta > 0 ? "+" : "") + eloDelta + " Elo)" : "";
-  document.getElementById("statusTxt").textContent = resultText + deltaStr;
-
-  if (outcome === "win") {
-    unlockAchievement("first_win");
-    if (document.getElementById("selBoard").value === "ddlc") unlockAchievement("ddlc_win");
-    if (mode === "bot") {
-      if (!profile.defeated.includes(activeMatchBot.elo)) profile.defeated.push(activeMatchBot.elo);
-      if (activeMatchBot.elo >= 1500) unlockAchievement("club_1500");
-      if (activeMatchBot.elo >= 2600) unlockAchievement("gm_2600");
-      renderBotList();
-    }
-  }
-  if (mode === "online") unlockAchievement("online_gg");
-  profile.archive.unshift(new Date().toLocaleDateString() + " - " + (mode === "bot" ? activeMatchBot.name : "Match") + " - " + resultText + deltaStr);
-  saveProfile();
-  renderBoard();
+matchInProgress = false;
+selectedSq = null;
+clearInterval(clockTimer);
+document.getElementById("btnResign").disabled = true;
+document.getElementById("btnUndo").disabled = true;
+document.getElementById("btnReview").disabled = (mode === "puzzle");
+document.getElementById("navActiveGame").style.display = "none";
+let eloDelta = 0;
+if (mode === "bot" || mode === "online" || mode === "puzzle") {
+const oppElo = mode === "bot" ? activeMatchBot.elo : (mode === "puzzle" ? 1400 : 1200);
+const expected = 1 / (1 + Math.pow(10, (oppElo - profile.elo) / 400));
+const score = outcome === "win" ? 1 : (outcome === "draw" ? 0.5 : 0);
+eloDelta = mode === "puzzle" ? 8 : Math.round(32 * (score - expected));
+profile.elo = Math.max(100, profile.elo + eloDelta);
 }
-
+if (outcome === "win") {
+playSfx("win");
+setBotQuote("win");
+profile.streak = (profile.streak || 0) + 1;
+unlockAchievement("first_win");
+if (document.getElementById("selBoard").value === "ddlc") unlockAchievement("ddlc_win");
+if (mode === "bot") {
+if (!profile.defeated.includes(activeMatchBot.elo)) profile.defeated.push(activeMatchBot.elo);
+if (activeMatchBot.elo >= 1500) unlockAchievement("club_1500");
+if (activeMatchBot.elo >= 2600) unlockAchievement("gm_2600");
+renderBotList();
+}
+} else if (outcome === "loss") {
+setBotQuote("loss");
+profile.streak = 0;
+}
+const deltaStr = eloDelta !== 0 ? " (" + (eloDelta > 0 ? "+" : "") + eloDelta + " Elo)" : "";
+document.getElementById("statusTxt").textContent = resultText + deltaStr;
+if (mode === "online") unlockAchievement("online_gg");
+profile.archive.unshift(new Date().toLocaleDateString() + " - " + (mode === "bot" ? activeMatchBot.name : "Match") + " - " + resultText + deltaStr);
+saveProfile();
+renderBoard();
+}
 function checkEndState() {
-  if (!game.game_over()) return false;
-  if (game.in_checkmate()) {
-    const won = game.turn() !== playerColor;
-    finishMatch(won ? "Checkmate! You Win!" : "Checkmate! You Lost.", won ? "win" : "loss");
-  } else {
-    finishMatch("Draw!", "draw");
-  }
-  return true;
+if (!game.game_over()) return false;
+if (game.in_checkmate()) {
+const won = game.turn() !== playerColor;
+finishMatch(won ? "Checkmate! You Win!" : "Checkmate! You Lost.", won ? "win" : "loss");
+} else {
+finishMatch("Draw!", "draw");
 }
-
+return true;
+}
 function fmtClock(sec) {
-  if (sec <= 0) return "0:00";
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return m + ":" + (s < 10 ? "0" : "") + s;
+if (sec <= 0) return "0:00";
+const m = Math.floor(sec / 60);
+const s = sec % 60;
+return m + ":" + (s < 10 ? "0" : "") + s;
 }
-
 function updateClocks() {
-  const topEl = document.getElementById("topClock");
-  const botEl = document.getElementById("botClock");
-  if (wTime === -1) { topEl.textContent = "∞"; botEl.textContent = "∞"; return; }
-  topEl.textContent = fmtClock(playerColor === "w" ? bTime : wTime);
-  botEl.textContent = fmtClock(playerColor === "w" ? wTime : bTime);
+const topEl = document.getElementById("topClock");
+const botEl = document.getElementById("botClock");
+if (wTime === -1) { topEl.textContent = "∞"; botEl.textContent = "∞"; topEl.classList.remove("on"); botEl.classList.remove("on"); return; }
+const isPlayerTurn = game.turn() === playerColor;
+topEl.classList.toggle("on", matchInProgress && !isPlayerTurn);
+botEl.classList.toggle("on", matchInProgress && isPlayerTurn);
+topEl.textContent = fmtClock(playerColor === "w" ? bTime : wTime);
+botEl.textContent = fmtClock(playerColor === "w" ? wTime : bTime);
 }
-
 function startClocks() {
-  clearInterval(clockTimer);
-  const val = document.getElementById("selTime").value;
-  if (val === "0") { wTime = -1; bTime = -1; updateClocks(); return; }
-  const parts = val.split("|");
-  wTime = parseInt(parts.at(0), 10);
-  bTime = wTime;
-  incTime = parseInt(parts.at(1), 10);
-  updateClocks();
-  clockTimer = setInterval(function () {
-    if (!matchInProgress) return;
-    if (game.turn() === "w") {
-      wTime--;
-      if (wTime <= 0) { updateClocks(); finishMatch(playerColor === "w" ? "Time Out! You Lost." : "Opponent Flagged! You Win!", playerColor === "w" ? "loss" : "win"); return; }
-    } else {
-      bTime--;
-      if (bTime <= 0) { updateClocks(); finishMatch(playerColor === "b" ? "Time Out! You Lost." : "Opponent Flagged! You Win!", playerColor === "b" ? "loss" : "win"); return; }
-    }
-    updateClocks();
-  }, 1000);
+clearInterval(clockTimer);
+const val = document.getElementById("selTime").value;
+if (val === "0" || mode === "puzzle") { wTime = -1; bTime = -1; updateClocks(); return; }
+const parts = val.split("|");
+wTime = parseInt(parts.at(0), 10);
+bTime = wTime;
+incTime = parseInt(parts.at(1), 10);
+updateClocks();
+clockTimer = setInterval(function () {
+if (!matchInProgress) return;
+if (game.turn() === "w") {
+wTime--;
+if (wTime <= 0) { updateClocks(); finishMatch(playerColor === "w" ? "Time Out! You Lost." : "Opponent Flagged! You Win!", playerColor === "w" ? "loss" : "win"); return; }
+} else {
+bTime--;
+if (bTime <= 0) { updateClocks(); finishMatch(playerColor === "b" ? "Time Out! You Lost." : "Opponent Flagged! You Win!", playerColor === "b" ? "loss" : "win"); return; }
 }
-
-function setupMatch(newMode) {
-  mode = newMode;
-  matchInProgress = true;
-  reviewMode = false;
-  document.getElementById("reviewBar").style.display = "none";
-  document.getElementById("btnReview").disabled = true;
-  document.getElementById("btnResign").disabled = false;
-  document.getElementById("btnUndo").disabled = (mode === "online");
-  document.getElementById("navActiveGame").style.display = "block";
-  document.getElementById("chatCard").style.display = mode === "online" ? "block" : "none";
-  document.getElementById("botName").textContent = "♔ " + profile.username + " (" + profile.elo + ")";
+updateClocks();
+}, 1000);
+}
+function setupMatch(newMode, customFen) {
+mode = newMode;
+matchInProgress = true;
+reviewMode = false;
+document.getElementById("reviewBar").style.display = "none";
+document.getElementById("btnReview").disabled = true;
+document.getElementById("btnResign").disabled = (mode === "puzzle");
+document.getElementById("btnUndo").disabled = (mode === "online" || mode === "puzzle");
+document.getElementById("navActiveGame").style.display = "block";
+document.getElementById("chatCard").style.display = mode === "online" ? "block" : "none";
+document.getElementById("botName").textContent = "♔ " + profile.username + " (" + profile.elo + ")";
+game = customFen ? new Chess(customFen) : new Chess();
+if (customFen) {
+playerColor = game.turn();
+} else {
 const c = document.getElementById("selColor").value;
 playerColor = c === "r" ? (Math.random() < 0.5 ? "w" : "b") : c;
-game = new Chess();
+}
 selectedSq = null;
-document.getElementById("statusTxt").textContent = "Your Turn";
+setBotQuote("start");
+document.getElementById("statusTxt").textContent = mode === "puzzle" ? "Find the Best Move!" : "Your Turn";
 updateEvalVisibility();
 updateEvalBar();
 startClocks();
@@ -508,19 +643,27 @@ activeMatchBot = selectedBot;
 document.getElementById("topName").textContent = activeMatchBot.avatar + " " + activeMatchBot.name + " (" + activeMatchBot.elo + ")";
 setupMatch("bot");
 };
+window.startDailyPuzzle = function () {
+if (matchInProgress && !confirm("Abandon current match and try today's Tactical Puzzle?")) return;
+const p = PUZZLES.at(Math.floor(Math.random() * PUZZLES.length));
+puzzleTarget = p.sol;
+document.getElementById("topName").textContent = "🧩 Tactical Puzzle";
+document.getElementById("openingTxt").textContent = p.title;
+setupMatch("puzzle", p.fen);
+};
 window.startLocal2P = function () {
 if (matchInProgress && !confirm("Abandon current match and start Pass & Play?")) return;
 document.getElementById("topName").textContent = "👥 Player 2";
 setupMatch("local");
 };
 window.undoMove = function () {
-if (!matchInProgress || mode === "online" || reviewMode) return;
+if (!matchInProgress || mode === "online" || mode === "puzzle" || reviewMode) return;
 game.undo();
 if (mode === "bot") game.undo();
 renderBoard();
 };
 window.resignGame = function () {
-if (!matchInProgress || reviewMode) return;
+if (!matchInProgress || reviewMode || mode === "puzzle") return;
 if (mode === "online" && onlineRoomId) {
 db.ref("rooms/" + onlineRoomId).update({ resignedBy: profile.username });
 }
@@ -544,11 +687,11 @@ const before = evalStatic(replay);
 replay.move(m);
 const after = evalStatic(replay);
 const swing = m.color === "w" ? (after - before) : (before - after);
-let badge = "Good Move";
+let badge = "★ Good Move";
 if (swing < -220) badge = "?? Blunder";
 else if (swing < -100) badge = "? Mistake";
 else { badge = "!! Great / Best"; goodMoves++; }
-const prefix = coach === "monika" ? "Monika: " : (coach === "gm" ? "GM: " : "Coach: ");
+const prefix = coach === "monika" ? "🌸 Monika: " : (coach === "gm" ? "👑 GM: " : "⚔ Coach: ");
 reviewFrames.push({
 board: replay.board(),
 note: prefix + "Move " + (i + 1) + " (" + m.san + ") - " + badge + " (" + (swing >= 0 ? "+" : "") + (swing / 100).toFixed(1) + ")"
@@ -668,6 +811,7 @@ return;
 }
 if (data.fen && data.fen !== game.fen()) {
 game.load(data.fen);
+playSfx("move");
 renderBoard();
 checkEndState();
 }
@@ -747,6 +891,8 @@ arch.appendChild(row);
 }
 function saveProfile() {
 localStorage.setItem("lxc_profile", JSON.stringify(profile));
+const st = document.getElementById("hdrStreak");
+if (st) st.textContent = "🔥" + (profile.streak || 0);
 document.getElementById("hdrUser").textContent = profile.username + " (" + profile.elo + ")";
 if (profile.uid && db) {
 db.ref("users/" + profile.username.toLowerCase()).update({ elo: profile.elo });
