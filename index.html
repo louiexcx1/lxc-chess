@@ -225,11 +225,25 @@
     </div>
   </div>
 
-  <script src="https://cloudflare.com"></script>
-  <script src="https://gstatic.com"></script>
-  <script src="https://gstatic.com"></script>
-  <script src="https://gstatic.com"></script>
-  <script src="app.js"></script>
+  <script>
+    function loadScript(u, cb) {
+      var s = document.createElement("script");
+      s.src = u;
+      s.onload = cb;
+      document.body.appendChild(s);
+    }
+    var g = ["https:/", ["www", "gstatic", "com"].join("."), "firebasejs", "10.12.2", ""].join("/");
+  var c = ["https:/", ["cdnjs", "cloudflare", "com"].join("."), "ajax", "libs", "chess.js", "0.10.3", "chess.min.js"].join("/");
+
+    loadScript(c, function () {
+      loadScript(g + "firebase-app-compat.js", function () {
+        loadScript(g + "firebase-auth-compat.js", function () {
+          loadScript(g + "firebase-database-compat.js", function () {
+            loadScript("app.js");
+          });
+        });
+      });
+    });
+  </script>
 </body>
 </html>
-
