@@ -199,16 +199,27 @@ window.setDdlcTheme = function () {
 window.applyTheme = function () {
   const b = document.getElementById("selBoard").value;
   const r = document.documentElement.style;
-  if (b === "wood") { r.setProperty("--light", "#F0D9B5"); r.setProperty("--dark", "#B58863"); }
-  else if (b === "green") { r.setProperty("--light", "#EEEED2"); r.setProperty("--dark", "#769656"); }
-  else if (b === "blue") { r.setProperty("--light", "#DEE3E6"); r.setProperty("--dark", "#8CA2AD"); }
-  else if (b === "ddlc") { r.setProperty("--light", "#FFEEF5"); r.setProperty("--dark", "#E498BA"); }
-  else {
+  const themes = {
+    wood: ["#F0D9B5", "#B58863"],
+    green: ["#EEEED2", "#769656"],
+    blue: ["#DEE3E6", "#8CA2AD"],
+    marvel: ["#F5E6D3", "#9E2A2B"],
+    ddlc: ["#FFEEF5", "#E498BA"],
+    cyber: ["#1E293B", "#0F172A"],
+    ice: ["#E0F2FE", "#38BDF8"],
+    volcano: ["#44403C", "#1C1917"],
+    emerald: ["#ECFDF5", "#047857"]
+  };
+  if (themes[b]) {
+    r.setProperty("--light", themes[b].at(0));
+    r.setProperty("--dark", themes[b].at(1));
+  } else {
     r.setProperty("--light", document.getElementById("colLight").value);
     r.setProperty("--dark", document.getElementById("colDark").value);
   }
   renderBoard();
 };
+
 const PIECE_PATHS = {
   p: "M32 82 L68 82 L64 73 L36 73 Z M39 73 L43 48 L57 48 L61 73 Z M50 22 A14 14 0 1 0 50 50 A14 14 0 1 0 50 22 Z",
   r: "M27 82 L73 82 L68 72 L32 72 Z M35 72 L38 38 L62 38 L65 72 Z M31 38 L31 22 L40 22 L40 29 L46 29 L46 22 L54 22 L54 29 L60 29 L60 22 L69 22 L69 38 Z",
@@ -224,12 +235,40 @@ function createPieceSvg(type, color) {
   let fill = isW ? "#FAF8F2" : "#25272D";
   let stroke = isW ? "#222226" : "#DCDCE2";
   let accent = isW ? "#D6CFC2" : "#555966";
+  let badgeTxt = "";
 
-  if (style === "ddlc") {
+  if (style === "marvel") {
+    // White = Avengers (Iron Man K, Cap Q, Thor R, Spidey N, Strange B, SHIELD P)
+    // Black = Villains (Thanos K, Scarlet Witch Q, Ultron R, Venom N, Loki B, Hydra P)
+    const wColors = { k: "#D92B2B", q: "#1D4ED8", r: "#64748B", n: "#EF4444", b: "#7C3AED", p: "#2563EB" };
+    const bColors = { k: "#581C87", q: "#991B1B", r: "#374151", n: "#111827", b: "#15803D", p: "#166534" };
+    const wBadges = { k: "IM", q: "CA", r: "TH", n: "SM", b: "DS", p: "A" };
+    const bBadges = { k: "TH", q: "SW", r: "UL", n: "VN", b: "LK", p: "H" };
+    fill = isW ? wColors[type] : bColors[type];
+    stroke = isW ? "#FACC15" : "#F87171";
+    accent = isW ? "#38BDF8" : "#A855F7";
+    badgeTxt = isW ? wBadges[type] : bBadges[type];
+  } else if (style === "ddlc") {
     fill = isW ? "#FFF0F6" : "#3B1E40";
     stroke = isW ? "#B94B7D" : "#FF87B9";
     const map = { q: "#41B973", b: "#9B5FE0", n: "#FF7DAF", r: "#EB555F", k: "#5F9BE6", p: "#F59BBE" };
     accent = map[type] || "#F59BBE";
+  } else if (style === "neon") {
+    fill = isW ? "#0F172A" : "#1E1B4B";
+    stroke = isW ? "#22D3EE" : "#F472B6";
+    accent = stroke;
+  } else if (style === "royal") {
+    fill = isW ? "#FFFBEB" : "#18181B";
+    stroke = "#D97706";
+    accent = "#F59E0B";
+  } else if (style === "glass") {
+    fill = isW ? "rgba(255,255,255,0.78)" : "rgba(30,41,59,0.82)";
+    stroke = isW ? "#0284C7" : "#94A3B8";
+    accent = "#38BDF8";
+  } else if (style === "minimal") {
+    fill = isW ? "#F8FAFC" : "#0F172A";
+    stroke = isW ? "#334155" : "#CBD5E1";
+    badgeTxt = type.toUpperCase();
   } else if (style === "custom") {
     fill = isW ? document.getElementById("colW").value : document.getElementById("colB").value;
     accent = document.getElementById("colAcc").value;
@@ -240,13 +279,24 @@ function createPieceSvg(type, color) {
   svg.setAttribute("class", "piece");
   svg.setAttribute("viewBox", "0 0 100 100");
 
-  const shape = document.createElementNS(ns, "path");
-  shape.setAttribute("d", PIECE_PATHS[type]);
-  shape.setAttribute("fill", fill);
-  shape.setAttribute("stroke", stroke);
-  shape.setAttribute("stroke-width", "4.2");
-  shape.setAttribute("stroke-linejoin", "round");
-  svg.appendChild(shape);
+  if (style === "minimal") {
+    const circ = document.createElementNS(ns, "circle");
+    circ.setAttribute("cx", "50");
+    circ.setAttribute("cy", "50");
+    circ.setAttribute("r", "36");
+    circ.setAttribute("fill", fill);
+    circ.setAttribute("stroke", stroke);
+    circ.setAttribute("stroke-width", "5");
+    svg.appendChild(circ);
+  } else {
+    const shape = document.createElementNS(ns, "path");
+    shape.setAttribute("d", PIECE_PATHS[type]);
+    shape.setAttribute("fill", fill);
+    shape.setAttribute("stroke", stroke);
+    shape.setAttribute("stroke-width", "4.2");
+    shape.setAttribute("stroke-linejoin", "round");
+    svg.appendChild(shape);
+  }
 
   if (style === "ddlc" || style === "custom") {
     const bow = document.createElementNS(ns, "polygon");
@@ -256,8 +306,32 @@ function createPieceSvg(type, color) {
     bow.setAttribute("stroke-width", "2.2");
     svg.appendChild(bow);
   }
+
+  if (style === "marvel") {
+    const core = document.createElementNS(ns, "circle");
+    core.setAttribute("cx", "50");
+    core.setAttribute("cy", "58");
+    core.setAttribute("r", "12");
+    core.setAttribute("fill", accent);
+    core.setAttribute("stroke", stroke);
+    core.setAttribute("stroke-width", "2.5");
+    svg.appendChild(core);
+  }
+
+  if (badgeTxt) {
+    const txt = document.createElementNS(ns, "text");
+    txt.setAttribute("x", "50");
+    txt.setAttribute("y", style === "minimal" ? "58" : "62");
+    txt.setAttribute("text-anchor", "middle");
+    txt.setAttribute("font-size", style === "minimal" ? "26" : "11");
+    txt.setAttribute("font-weight", "900");
+    txt.setAttribute("fill", style === "marvel" ? "#FFFFFF" : stroke);
+    txt.textContent = badgeTxt;
+    svg.appendChild(txt);
+  }
   return svg;
 }
+
 
 function updateMaterialAndCaptures() {
   const start = { p: 8, n: 2, b: 2, r: 2, q: 1 };
