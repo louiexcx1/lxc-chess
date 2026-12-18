@@ -80,18 +80,21 @@ let profile = JSON.parse(localStorage.getItem("lxc_profile") || "null") || {
   uid: null, username: "Guest", elo: 1200, defeated: [], achievements: [], archive: []
 };
 
-window.goPage = (id, btn) => {
-  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+window.goPage = function (id, btn) {
+  document.querySelectorAll(".page").forEach(function (p) { p.classList.remove("active"); });
   document.getElementById(id).classList.add("active");
   if (btn) {
-    document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll("nav button").forEach(function (b) { b.classList.remove("active"); });
     btn.classList.add("active");
   }
   if (id === "p-trophies") renderTrophies();
 };
-window.toggleModal = (id, show) => document.getElementById(id).classList.toggle("open", show);
 
-window.updateEvalVisibility = () => {
+window.toggleModal = function (id, show) {
+  document.getElementById(id).classList.toggle("open", show);
+};
+
+window.updateEvalVisibility = function () {
   const bar = document.getElementById("evalBar");
   const allowed = document.getElementById("chkEval").checked;
   if (mode === "online" && !reviewMode) {
@@ -101,14 +104,14 @@ window.updateEvalVisibility = () => {
   }
 };
 
-window.setDdlcTheme = () => {
+window.setDdlcTheme = function () {
   document.getElementById("selBoard").value = "ddlc";
   document.getElementById("selPieces").value = "ddlc";
   applyTheme();
-  alert("🌸 Doki Doki Literature Club theme & pieces equipped!");
+  alert("Doki Doki Literature Club theme & pieces equipped!");
 };
 
-window.applyTheme = () => {
+window.applyTheme = function () {
   const b = document.getElementById("selBoard").value;
   const r = document.documentElement.style;
   if (b === "wood") { r.setProperty("--light", "#F0D9B5"); r.setProperty("--dark", "#B58863"); }
@@ -122,7 +125,7 @@ window.applyTheme = () => {
   renderBoard();
 };
 
-function getPieceSvg(type, color) {
+function createPieceSvg(type, color) {
   const style = document.getElementById("selPieces").value;
   const isW = color === "w";
   let fill = isW ? "#FFFDF9" : "#2B2927";
@@ -139,25 +142,64 @@ function getPieceSvg(type, color) {
     accent = document.getElementById("colAcc").value;
   }
 
-  const label = type.toUpperCase();
-  const bow = style === "ddlc"
-    ? "<polygon points='50,48 34,40 37,54' fill='" + accent + "' stroke='" + stroke + "' stroke-width='2'/><polygon points='50,48 66,40 63,54' fill='" + accent + "' stroke='" + stroke + "' stroke-width='2'/>"
-    : "";
-  return "<svg class='piece' viewBox='0 0 100 100'>" +
-    "<ellipse cx='50' cy='88' rx='28' ry='6' fill='rgba(0,0,0,0.28)'/>" +
-    "<path d='M26 84 L74 84 L68 74 L32 74 Z' fill='" + fill + "' stroke='" + stroke + "' stroke-width='4'/>" +
-    "<path d='M35 74 L41 44 L59 44 L65 74 Z' fill='" + fill + "' stroke='" + stroke + "' stroke-width='4'/>" +
-    "<circle cx='50' cy='30' r='15' fill='" + accent + "' stroke='" + stroke + "' stroke-width='4'/>" +
-    bow +
-    "<text x='50' y='66' text-anchor='middle' font-size='16' font-weight='900' fill='" + stroke + "'>" + label + "</text>" +
-  "</svg>";
+  const ns = "http://w3.org";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("class", "piece");
+  svg.setAttribute("viewBox", "0 0 100 100");
+
+  const base = document.createElementNS(ns, "path");
+  base.setAttribute("d", "M26 84 L74 84 L68 74 L32 74 Z");
+  base.setAttribute("fill", fill);
+  base.setAttribute("stroke", stroke);
+  base.setAttribute("stroke-width", "4");
+
+  const body = document.createElementNS(ns, "path");
+  body.setAttribute("d", "M35 74 L41 44 L59 44 L65 74 Z");
+  body.setAttribute("fill", fill);
+  body.setAttribute("stroke", stroke);
+  body.setAttribute("stroke-width", "4");
+
+  const head = document.createElementNS(ns, "circle");
+  head.setAttribute("cx", "50");
+  head.setAttribute("cy", "30");
+  head.setAttribute("r", "15");
+  head.setAttribute("fill", accent);
+  head.setAttribute("stroke", stroke);
+  head.setAttribute("stroke-width", "4");
+
+  const txt = document.createElementNS(ns, "text");
+  txt.setAttribute("x", "50");
+  txt.setAttribute("y", "66");
+  txt.setAttribute("text-anchor", "middle");
+  txt.setAttribute("font-size", "16");
+  txt.setAttribute("font-weight", "900");
+  txt.setAttribute("fill", stroke);
+  txt.textContent = type.toUpperCase();
+
+  svg.appendChild(base);
+  svg.appendChild(body);
+  svg.appendChild(head);
+
+  if (style === "ddlc") {
+    const bow = document.createElementNS(ns, "polygon");
+    bow.setAttribute("points", "50,48 34,40 37,54 50,48 66,40 63,54");
+    bow.setAttribute("fill", accent);
+    bow.setAttribute("stroke", stroke);
+    bow.setAttribute("stroke-width", "2");
+    svg.appendChild(bow);
+  }
+
+  svg.appendChild(txt);
+  return svg;
 }
 
 function renderBoard() {
   const boardEl = document.getElementById("board");
   boardEl.innerHTML = "";
   const state = reviewMode ? reviewFrames[reviewIdx].board : game.board();
-  const legal = (!reviewMode && selectedSq) ? game.moves({ square: selectedSq, verbose: true }).map(m => m.to) : [];
+  const legal = (!reviewMode && selectedSq)
+    ? game.moves({ square: selectedSq, verbose: true }).map(function (m) { return m.to; })
+    : [];
   const hist = game.history({ verbose: true });
   const last = hist.length ? hist[hist.length - 1] : null;
 
@@ -174,13 +216,13 @@ function renderBoard() {
       if (selectedSq === sqName) div.classList.add("sel");
       if (cell && cell.type === "k" && game.in_check() && cell.color === game.turn()) div.classList.add("check");
 
-      if (cell) div.innerHTML = getPieceSvg(cell.type, cell.color);
+      if (cell) div.appendChild(createPieceSvg(cell.type, cell.color));
       if (legal.includes(sqName)) {
         const dot = document.createElement("div");
         dot.className = "dot";
         div.appendChild(dot);
       }
-      div.onclick = () => onSquareTap(sqName);
+      div.onclick = function () { onSquareTap(sqName); };
       boardEl.appendChild(div);
     }
   }
@@ -195,48 +237,45 @@ function onSquareTap(sq) {
   const piece = game.get(sq);
   if (selectedSq) {
     const moves = game.moves({ square: selectedSq, verbose: true });
-    const match = moves.find(m => m.to === sq);
+    const match = moves.find(function (m) { return m.to === sq; });
     if (match) {
-      if (match.flags.includes("p")) {
-        pendingPromo = { from: selectedSq, to: sq };
-        toggleModal("promoModal", true);
-        return;
-      }
-      executeMove({ from: selectedSq, to: sq });
-      return;
-    }
-  }
-  if (piece && piece.color === game.turn()) {
-    selectedSq = sq;
-  } else {
-    selectedSq = null;
-  }
-  renderBoard();
+
+if (match.flags.includes("p")) {
+pendingPromo = { from: selectedSq, to: sq };
+toggleModal("promoModal", true);
+return;
 }
-
-window.finishPromo = (promoPiece) => {
-  toggleModal("promoModal", false);
-  if (pendingPromo) {
-    executeMove({ from: pendingPromo.from, to: pendingPromo.to, promotion: promoPiece.toLowerCase() });
-    pendingPromo = null;
-  }
+executeMove({ from: selectedSq, to: sq });
+return;
+}
+}
+if (piece && piece.color === game.turn()) {
+selectedSq = sq;
+} else {
+selectedSq = null;
+}
+renderBoard();
+}
+window.finishPromo = function (promoPiece) {
+toggleModal("promoModal", false);
+if (pendingPromo) {
+executeMove({ from: pendingPromo.from, to: pendingPromo.to, promotion: promoPiece.toLowerCase() });
+pendingPromo = null;
+}
 };
-
 function executeMove(moveObj) {
-  const res = game.move(moveObj);
-  if (!res) return;
-  selectedSq = null;
-  updateEvalBar();
-  renderBoard();
-
-  if (mode === "online" && onlineRoomId) {
-    db.ref("rooms/" + onlineRoomId).update({ fen: game.fen(), lastMove: moveObj, pgn: game.pgn() });
-  }
-
+const res = game.move(moveObj);
+if (!res) return;
+selectedSq = null;
+updateEvalBar();
+renderBoard();
+if (mode === "online" && onlineRoomId) {
+db.ref("rooms/" + onlineRoomId).update({ fen: game.fen(), lastMove: moveObj, pgn: game.pgn() });
+}
 if (checkEndState()) return;
 if (mode === "bot" && game.turn() !== playerColor) {
-document.getElementById("statusTxt").innerText = selectedBot.name + " is thinking...";
-setTimeout(() => {
+document.getElementById("statusTxt").textContent = selectedBot.name + " is thinking...";
+setTimeout(function () {
 const aiMove = pickBotMove();
 if (aiMove) game.move(aiMove);
 updateEvalBar();
@@ -244,7 +283,7 @@ renderBoard();
 checkEndState();
 }, 260);
 } else {
-document.getElementById("statusTxt").innerText = game.turn() === "w" ? "White's Turn" : "Black's Turn";
+document.getElementById("statusTxt").textContent = game.turn() === "w" ? "White's Turn" : "Black's Turn";
 }
 }
 const VALS = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
@@ -267,11 +306,11 @@ return score;
 function minimax(g, depth, alpha, beta, maxW) {
 if (depth === 0 || g.game_over()) return evalStatic(g);
 const moves = g.moves({ verbose: true });
-moves.sort((a, b) => (b.captured ? 10 : 0) - (a.captured ? 10 : 0));
+moves.sort(function (a, b) { return (b.captured ? 10 : 0) - (a.captured ? 10 : 0); });
 if (maxW) {
 let best = -Infinity;
-for (const m of moves) {
-g.move(m);
+for (let i = 0; i < moves.length; i++) {
+g.move(moves[i]);
 best = Math.max(best, minimax(g, depth - 1, alpha, beta, false));
 g.undo();
 alpha = Math.max(alpha, best);
@@ -280,8 +319,8 @@ if (beta <= alpha) break;
 return best;
 } else {
 let best = Infinity;
-for (const m of moves) {
-g.move(m);
+for (let i = 0; i < moves.length; i++) {
+g.move(moves[i]);
 best = Math.min(best, minimax(g, depth - 1, alpha, beta, true));
 g.undo();
 beta = Math.min(beta, best);
@@ -297,11 +336,11 @@ if (Math.random() < selectedBot.blunder) return moves[Math.floor(Math.random() *
 const aiWhite = game.turn() === "w";
 let bestMove = moves[0];
 let bestVal = aiWhite ? -Infinity : Infinity;
-for (const m of moves) {
-game.move(m);
+for (let i = 0; i < moves.length; i++) {
+game.move(moves[i]);
 const val = minimax(game, selectedBot.depth - 1, -Infinity, Infinity, !aiWhite);
 game.undo();
-if (aiWhite ? val > bestVal : val < bestVal) { bestVal = val; bestMove = m; }
+if (aiWhite ? val > bestVal : val < bestVal) { bestVal = val; bestMove = moves[i]; }
 }
 return bestMove;
 }
@@ -309,15 +348,15 @@ function updateEvalBar() {
 const cp = evalStatic(game);
 const pct = Math.max(5, Math.min(95, 50 + cp / 25));
 document.getElementById("evalFill").style.height = pct + "%";
-document.getElementById("evalTxt").innerText = (cp >= 0 ? "+" : "") + (cp / 100).toFixed(1);
+document.getElementById("evalTxt").textContent = (cp >= 0 ? "+" : "") + (cp / 100).toFixed(1);
 }
 function updateOpening() {
 const hist = game.history().slice(0, 6).join(" ");
 let found = "Opening Theory";
-for (const [seq, name] of Object.entries(OPENINGS)) {
-if (hist.startsWith(seq)) found = name;
-}
-document.getElementById("openingTxt").innerText = hist ? found : "Starting Position";
+Object.keys(OPENINGS).forEach(function (seq) {
+if (hist.startsWith(seq)) found = OPENINGS[seq];
+});
+document.getElementById("openingTxt").textContent = hist ? found : "Starting Position";
 }
 function checkEndState() {
 if (!game.game_over()) return false;
@@ -326,9 +365,9 @@ let msg = "Draw!";
 let won = false;
 if (game.in_checkmate()) {
 won = game.turn() !== playerColor;
-msg = won ? "Checkmate! You Win! 🎉" : "Checkmate! You Lost.";
+msg = won ? "Checkmate! You Win!" : "Checkmate! You Lost.";
 }
-document.getElementById("statusTxt").innerText = msg;
+document.getElementById("statusTxt").textContent = msg;
 if (won) {
 unlockAchievement("first_win");
 if (document.getElementById("selBoard").value === "ddlc") unlockAchievement("ddlc_win");
@@ -341,7 +380,7 @@ renderBotList();
 }
 }
 if (mode === "online") unlockAchievement("online_gg");
-profile.archive.unshift(new Date().toLocaleDateString() + " • " + (mode === "bot" ? selectedBot.name : "Match") + " • " + msg);
+profile.archive.unshift(new Date().toLocaleDateString() + " - " + (mode === "bot" ? selectedBot.name : "Match") + " - " + msg);
 saveProfile();
 return true;
 }
@@ -360,33 +399,33 @@ updateEvalBar();
 renderBoard();
 goPage("p-game");
 if (mode === "bot" && playerColor === "b") {
-setTimeout(() => { game.move(pickBotMove()); renderBoard(); }, 300);
+setTimeout(function () { game.move(pickBotMove()); renderBoard(); }, 300);
 }
 }
-window.startBotGame = () => {
-document.getElementById("topName").innerText = selectedBot.avatar + " " + selectedBot.name + " (" + selectedBot.elo + ")";
+window.startBotGame = function () {
+document.getElementById("topName").textContent = selectedBot.avatar + " " + selectedBot.name + " (" + selectedBot.elo + ")";
 setupMatch("bot");
 };
-window.startLocal2P = () => {
-document.getElementById("topName").innerText = "👥 Player 2";
+window.startLocal2P = function () {
+document.getElementById("topName").textContent = "Player 2";
 setupMatch("local");
 };
-window.undoMove = () => {
+window.undoMove = function () {
 if (mode === "online" || reviewMode) return;
 game.undo();
 if (mode === "bot") game.undo();
 renderBoard();
 };
-window.resignGame = () => {
+window.resignGame = function () {
 if (game.game_over()) return;
-document.getElementById("statusTxt").innerText = "You Resigned.";
+document.getElementById("statusTxt").textContent = "You Resigned.";
 document.getElementById("btnReview").disabled = false;
 };
-window.copyPgn = () => {
+window.copyPgn = function () {
 navigator.clipboard.writeText(game.pgn());
 alert("PGN copied to clipboard!");
 };
-window.startReview = () => {
+window.startReview = function () {
 const hist = game.history({ verbose: true });
 if (!hist.length) return;
 reviewMode = true;
@@ -395,34 +434,34 @@ const replay = new Chess();
 reviewFrames = [{ board: replay.board(), note: "Starting Position" }];
 const coach = document.getElementById("selCoach").value;
 let goodMoves = 0;
-hist.forEach((m, i) => {
+hist.forEach(function (m, i) {
 const before = evalStatic(replay);
 replay.move(m);
 const after = evalStatic(replay);
 const swing = m.color === "w" ? (after - before) : (before - after);
-let badge = "★ Good Move";
+let badge = "Good Move";
 if (swing < -220) badge = "?? Blunder";
 else if (swing < -100) badge = "? Mistake";
 else { badge = "!! Great / Best"; goodMoves++; }
-const prefix = coach === "monika" ? "🌸 Monika: " : (coach === "gm" ? "👑 GM: " : "⚔ Coach: ");
+const prefix = coach === "monika" ? "Monika: " : (coach === "gm" ? "GM: " : "Coach: ");
 reviewFrames.push({
 board: replay.board(),
-note: prefix + "Move " + (i + 1) + " (" + m.san + ") — " + badge + " (" + (swing >= 0 ? "+" : "") + (swing / 100).toFixed(1) + ")"
+note: prefix + "Move " + (i + 1) + " (" + m.san + ") - " + badge + " (" + (swing >= 0 ? "+" : "") + (swing / 100).toFixed(1) + ")"
 });
 });
 const acc = Math.round((goodMoves / hist.length) * 100);
-document.getElementById("revAccuracy").innerText = "Match Accuracy: " + acc + "%";
+document.getElementById("revAccuracy").textContent = "Match Accuracy: " + acc + "%";
 document.getElementById("reviewBar").style.display = "block";
 reviewIdx = reviewFrames.length - 1;
-document.getElementById("revNote").innerText = reviewFrames[reviewIdx].note;
+document.getElementById("revNote").textContent = reviewFrames[reviewIdx].note;
 renderBoard();
 };
-window.stepReview = (dir) => {
+window.stepReview = function (dir) {
 reviewIdx = Math.max(0, Math.min(reviewFrames.length - 1, reviewIdx + dir));
-document.getElementById("revNote").innerText = reviewFrames[reviewIdx].note;
+document.getElementById("revNote").textContent = reviewFrames[reviewIdx].note;
 renderBoard();
 };
-window.registerUser = async () => {
+window.registerUser = async function () {
 const u = document.getElementById("authUser").value.trim();
 const p = document.getElementById("authPass").value;
 if (!u || p.length < 6) return alert("Enter a username and 6+ char password.");
@@ -435,7 +474,7 @@ saveProfile();
 toggleModal("authModal", false);
 } catch (e) { alert(e.message); }
 };
-window.loginUser = async () => {
+window.loginUser = async function () {
 const u = document.getElementById("authUser").value.trim();
 const p = document.getElementById("authPass").value;
 try {
@@ -447,7 +486,7 @@ toggleModal("authModal", false);
 listenForInvites();
 } catch (e) { alert(e.message); }
 };
-window.addFriend = async () => {
+window.addFriend = async function () {
 const f = document.getElementById("txtFriend").value.trim().toLowerCase();
 if (!f || !profile.uid) return alert("Sign in first to add friends!");
 const snap = await db.ref("users/" + f).get();
@@ -458,54 +497,62 @@ loadFriends();
 };
 function loadFriends() {
 if (!profile.uid) return;
-db.ref("friends/" + profile.username.toLowerCase()).on("value", snap => {
+db.ref("friends/" + profile.username.toLowerCase()).on("value", function (snap) {
 const box = document.getElementById("friendsBox");
 box.innerHTML = "";
 const data = snap.val() || {};
-Object.values(data).forEach(fname => {
+Object.values(data).forEach(function (fname) {
 const row = document.createElement("div");
 row.className = "bot-row";
-row.innerHTML = "🟢 " + fname + "<button class="btn btn-sm" onclick="challengeFriend('" + fname + "')">⚔ Challenge";
+const lbl = document.createElement("span");
+lbl.textContent = "Online: " + fname;
+const btn = document.createElement("button");
+btn.className = "btn btn-sm";
+btn.textContent = "Challenge";
+btn.onclick = function () { challengeFriend(fname); };
+row.appendChild(lbl);
+row.appendChild(btn);
 box.appendChild(row);
 });
 });
 }
-window.challengeFriend = async (fname) => {
+window.challengeFriend = async function (fname) {
 const roomId = "room_" + Date.now();
 await db.ref("rooms/" + roomId).set({ fen: new Chess().fen(), white: profile.username, black: fname, chat: {} });
-await db.ref("invites/" + fname.toLowerCase()).set({ from: profile.username, roomId });
+await db.ref("invites/" + fname.toLowerCase()).set({ from: profile.username, roomId: roomId });
 joinOnlineRoom(roomId, "w", fname);
 };
 function listenForInvites() {
 if (!profile.uid) return;
-db.ref("invites/" + profile.username.toLowerCase()).on("value", snap => {
+db.ref("invites/" + profile.username.toLowerCase()).on("value", function (snap) {
 const inv = snap.val();
 const card = document.getElementById("inviteCard");
 if (inv) {
 incomingInvite = inv;
-document.getElementById("inviteTxt").innerText = inv.from + " challenged you to an Online Match!";
+document.getElementById("inviteTxt").textContent = inv.from + " challenged you to an Online Match!";
 card.style.display = "block";
 } else {
 card.style.display = "none";
 }
 });
 }
-window.acceptInvite = async () => {
+window.acceptInvite = async function () {
 if (!incomingInvite) return;
-const { from, roomId } = incomingInvite;
+const from = incomingInvite.from;
+const roomId = incomingInvite.roomId;
 await db.ref("invites/" + profile.username.toLowerCase()).set(null);
 joinOnlineRoom(roomId, "b", from);
 };
-window.declineInvite = async () => {
+window.declineInvite = async function () {
 await db.ref("invites/" + profile.username.toLowerCase()).set(null);
 };
 function joinOnlineRoom(roomId, color, oppName) {
 onlineRoomId = roomId;
 setupMatch("online");
 playerColor = color;
-document.getElementById("topName").innerText = "🟢 " + oppName + " (Online)";
+document.getElementById("topName").textContent = oppName + " (Online)";
 renderBoard();
-db.ref("rooms/" + roomId).on("value", snap => {
+db.ref("rooms/" + roomId).on("value", function (snap) {
 const data = snap.val();
 if (!data) return;
 if (data.fen && data.fen !== game.fen()) {
@@ -515,33 +562,41 @@ checkEndState();
 }
 const chatBox = document.getElementById("chatMsgs");
 chatBox.innerHTML = "";
-Object.values(data.chat || {}).forEach(m => {
+Object.values(data.chat || {}).forEach(function (m) {
 const line = document.createElement("div");
-line.innerHTML = "" + m.u + ": " + m.t;
+line.textContent = m.u + ": " + m.t;
 chatBox.appendChild(line);
 });
 chatBox.scrollTop = chatBox.scrollHeight;
 });
 }
-window.sendChat = async (quickText) => {
+window.sendChat = async function (quickText) {
 const input = document.getElementById("txtChat");
 const text = quickText || input.value.trim();
 if (!text || !onlineRoomId) return;
 input.value = "";
 await db.ref("rooms/" + onlineRoomId + "/chat").push({ u: profile.username, t: text });
 };
-window.renderBotList = () => {
+window.renderBotList = function () {
 const tier = document.getElementById("selTier").value;
 const list = document.getElementById("botList");
 list.innerHTML = "";
-BOTS.filter(b => tier === "all" || String(b.tier) === tier).forEach(b => {
+BOTS.filter(function (b) { return tier === "all" || String(b.tier) === tier; }).forEach(function (b) {
 const div = document.createElement("div");
 div.className = "bot-row" + (selectedBot.elo === b.elo ? " sel" : "");
-const beaten = profile.defeated.includes(b.elo) ? "<span style="color:var(--green);font-weight:800;">✔ BEATEN" : "";
-div.innerHTML = "" + b.avatar + " " + b.name + " (" + b.elo + ")" + beaten;
-div.onclick = () => {
+const title = document.createElement("span");
+title.textContent = b.avatar + " " + b.name + " (" + b.elo + ")";
+div.appendChild(title);
+if (profile.defeated.includes(b.elo)) {
+const badge = document.createElement("span");
+badge.style.color = "var(--green)";
+badge.style.fontWeight = "800";
+badge.textContent = "BEATEN";
+div.appendChild(badge);
+}
+div.onclick = function () {
 selectedBot = b;
-document.getElementById("lblBotBtn").innerText = b.name + " (" + b.elo + ")";
+document.getElementById("lblBotBtn").textContent = b.name + " (" + b.elo + ")";
 renderBotList();
 };
 list.appendChild(div);
@@ -552,15 +607,38 @@ if (!profile.achievements.includes(id)) profile.achievements.push(id);
 }
 function renderTrophies() {
 const box = document.getElementById("achBox");
-box.innerHTML = ACHIEVEMENTS.map(a => "<div class="ach " + (profile.achievements.includes(a.id) ? "on" : "") + "">" + a.title + "<div style="font-size:0.8rem;color:#bbb;">" + a.desc + "").join("");
-document.getElementById("archiveBox").innerHTML = profile.archive.length ? profile.archive.join("
-") : "No games yet.";
+box.innerHTML = "";
+ACHIEVEMENTS.forEach(function (a) {
+const card = document.createElement("div");
+card.className = "ach" + (profile.achievements.includes(a.id) ? " on" : "");
+const h = document.createElement("div");
+h.style.fontWeight = "700";
+h.textContent = a.title;
+const d = document.createElement("div");
+d.style.fontSize = "0.8rem";
+d.style.color = "#bbb";
+d.textContent = a.desc;
+card.appendChild(h);
+card.appendChild(d);
+box.appendChild(card);
+});
+const arch = document.getElementById("archiveBox");
+arch.innerHTML = "";
+if (!profile.archive.length) {
+arch.textContent = "No games yet.";
+} else {
+profile.archive.forEach(function (entry) {
+const row = document.createElement("div");
+row.textContent = entry;
+arch.appendChild(row);
+});
+}
 }
 function saveProfile() {
 localStorage.setItem("lxc_profile", JSON.stringify(profile));
-document.getElementById("hdrUser").innerText = profile.username + " (" + profile.elo + ")";
+document.getElementById("hdrUser").textContent = profile.username + " (" + profile.elo + ")";
 }
-auth.onAuthStateChanged(user => {
+auth.onAuthStateChanged(function (user) {
 if (user) {
 profile.uid = user.uid;
 saveProfile();
