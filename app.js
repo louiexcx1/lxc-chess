@@ -49,10 +49,18 @@ const BOTS = new Array(
 );
 
 const PUZZLES = new Array(
-  { fen: "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4", sol: "Qxf7#", title: "Scholar's Mate Finish (Mate in 1)" },
-  { fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1", sol: "Rd8#", title: "Back Rank Checkmate (Mate in 1)" },
-  { fen: "r2qkb1r/pp2nppp/3p4/2pNN1B1/2BnP3/3P4/PPP2PPP/R2bK2R w KQkq - 1 9", sol: "Nf6+", title: "Légal's Tactical Strike (Find the Fork/Check)" },
-  { fen: "r1b1k2r/ppppqppp/2n5/4P3/2B5/5N2/PPP2PPP/RN1Q1RK1 b kq - 0 7", sol: "Nxe5", title: "Win the Center Pawn" }
+  { fen: "r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4", sol: "Qxf7#", rating: 900, title: "Scholar's Mate Finish (Mate in 1)" },
+  { fen: "6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1", sol: "Rd8#", rating: 1000, title: "Back Rank Checkmate (Mate in 1)" },
+  { fen: "r2qkb1r/pp2nppp/3p4/2pNN1B1/2BnP3/3P4/PPP2PPP/R2bK2R w KQkq - 1 9", sol: "Nf6+", rating: 1350, title: "Légal's Tactical Strike (Check & Mate Threat)" },
+  { fen: "r1b1k2r/ppppqppp/2n5/4P3/2B5/5N2/PPP2PPP/RN1Q1RK1 b kq - 0 7", sol: "Nxe5", rating: 1100, title: "Win the Unprotected Center Pawn" },
+  { fen: "5rk1/pp4pp/4p3/2R3Q1/3n4/8/PP3PPP/6K1 w - - 0 1", sol: "Rc7", rating: 1450, title: "Seventh Rank Invasion & Mate Threat" },
+  { fen: "r1bq1rk1/ppp2ppp/2np1n2/2b1p1B1/2B1P3/2NP1N2/PPP2PPP/R2Q1RK1 w - - 0 7", sol: "Nd5", rating: 1300, title: "Pin & Pressure the f6 Knight" },
+  { fen: "4r1k1/pp3ppp/8/8/8/2B5/PP3PPP/4R1K1 w - - 0 1", sol: "Rxe8#", rating: 1050, title: "Open File Back-Rank Mate" },
+  { fen: "r3k2r/ppp2ppp/2n5/3np1B1/2B5/2N5/PPP2PPP/R3K2R w KQkq - 0 10", sol: "Bxd5", rating: 1200, title: "Capture the Centralized Knight" },
+  { fen: "2r3k1/5ppp/p7/1p6/8/1P2Q3/P4PPP/6K1 w - - 0 1", sol: "Qe8+", rating: 1150, title: "Queen Back-Rank Deflection" },
+  { fen: "r1b2rk1/pp1p1ppp/2n2q2/2b5/4P3/2N2N2/PPP2PPP/R1BQ1RK1 w - - 0 9", sol: "Nd5", rating: 1400, title: "Central Outpost Tempo on the Queen" },
+  { fen: "6k1/pp3pp1/7p/8/8/1P4P1/P3rPBP/5K2 b - - 0 1", sol: "Rxb2", rating: 1250, title: "Rook Raid on the Second Rank" },
+  { fen: "3r2k1/pp3ppp/8/8/8/4B3/PP3PPP/3R2K1 w - - 0 1", sol: "Rxd8#", rating: 1000, title: "Clean Rook Finish (Mate in 1)" }
 );
 
 const OPENINGS = {
@@ -69,7 +77,8 @@ const OPENINGS = {
 const ACHIEVEMENTS = new Array(
   { id: "first_win", title: "First Victory", desc: "Win your first game on LXC.chess" },
   { id: "ddlc_win", title: "Literature Club President", desc: "Win a match using the DDLC theme & pieces" },
-  { id: "puzzle_master", title: "Tactical Sharpness", desc: "Solve a Daily Tactical Puzzle" },
+  { id: "marvel_win", title: "Earth's Mightiest Tactician", desc: "Win a match using the Marvel piece set" },
+  { id: "puzzle_master", title: "Tactical Sharpness", desc: "Solve a Daily or Normal Tactical Puzzle" },
   { id: "club_1500", title: "Club Tactician", desc: "Defeat a 1500+ Elo bot" },
   { id: "gm_2600", title: "Grandmaster Slayer", desc: "Defeat a 2600+ Elo bot" },
   { id: "online_gg", title: "Friendly Rivalry", desc: "Complete an online match with a friend" }
@@ -80,7 +89,8 @@ let selectedBot = BOTS.at(9);
 let activeMatchBot = BOTS.at(9);
 let playerColor = "w";
 let mode = "bot";
-let puzzleTarget = "";
+let activePuzzle = null;
+let isDailyPuzzle = false;
 let matchInProgress = false;
 let onlineRoomId = null;
 let incomingInvite = null;
@@ -92,10 +102,28 @@ let reviewIdx = 0;
 let wTime = 0, bTime = 0, incTime = 0, clockTimer = null;
 
 let profile = JSON.parse(localStorage.getItem("lxc_profile") || "null") || {
-  uid: null, username: "Guest", elo: 1200, streak: 0, defeated: new Array(), achievements: new Array(), archive: new Array()
+  uid: null, username: "Guest",
+  elos: { bullet: 1200, blitz: 1200, rapid: 1200, classical: 1200, puzzle: 1200 },
+  dailyDoneDate: "", streak: 0, defeated: new Array(), achievements: new Array(), archive: new Array()
 };
+if (!profile.elos) {
+  const base = profile.elo || 1200;
+  profile.elos = { bullet: base, blitz: base, rapid: base, classical: base, puzzle: base };
+}
 
-// --- BUILT-IN WEB AUDIO SOUND ENGINE ---
+function getTimeCategory() {
+  const v = document.getElementById("selTime") ? document.getElementById("selTime").value : "0";
+  if (v === "60|0") return "bullet";
+  if (v === "180|2") return "blitz";
+  if (v === "600|0") return "rapid";
+  return "classical";
+}
+
+function getActiveElo() {
+  if (mode === "puzzle") return profile.elos.puzzle;
+  return profile.elos[getTimeCategory()] || 1200;
+}
+
 let audioCtx = null;
 function playSfx(kind) {
   const chk = document.getElementById("chkSound");
@@ -143,72 +171,60 @@ function playSfx(kind) {
 function setBotQuote(event) {
   const bubble = document.getElementById("botSpeech");
   if (!bubble) return;
-  const ddlc = document.getElementById("selBoard").value === "ddlc";
+  const theme = document.getElementById("selBoard").value;
+  const pieces = document.getElementById("selPieces").value;
+  const isDdlc = theme === "ddlc" || pieces === "ddlc";
+  const isMarvel = theme === "marvel" || pieces === "marvel";
   const lines = {
-    start: ddlc
-      ? "\"Welcome to the Literature Club! Let's write a poem on the 64 squares~\""
-      : "\"Good luck! Show me what you've got.\"",
-    capture: ddlc
-      ? "\"Ehehe~ That piece belongs in my poem now!\""
-      : "\"Ooh, nice exchange! Things are heating up.\"",
-    check: ddlc
-      ? "\"Careful! Your King's heart is beating fast—Check!\""
-      : "\"Check! Watch your King closely.\"",
-    win: ddlc
-      ? "\"Amazing match! You're a true Literature Club Grandmaster~\""
-      : "\"Well played! You earned that victory.\"",
-    loss: ddlc
-      ? "\"Don't worry, every great writer revises their draft. Rematch?\""
-      : "\"Good game! Want to run it back?\""
-  };
-  bubble.textContent = lines[event] || lines.start;
+    start: isMarvel ? "\"Avengers assemble! Show me your endgame strategy.\"" : (isDdlc ? "\"Welcome to the Literature Club! Let's write a poem on the 64 squares~\"" : "\"Good luck! Show me what you've got.\""),
+    capture: isMarvel ? "\"Direct hit! That piece just got snapped off the board.\"" : (isDdlc ? "\"Ehehe~ That piece belongs in my poem now!\"" : "\"Ooh, nice exchange! Things are heating up.\""),
+    check: isMarvel ? "\"Incoming! Your King is under fire—Check!\"" : (isDdlc ? "\"Careful! Your King's heart is beating fast—Check!\"" : "\"Check! Watch your King closely.\""),
+    win: isMarvel ? "\"Victory! Worthy of lifting Mjolnir!\"" : (isDdlc ? "\"Amazing match! You're a true Literature Club Grandmaster~\"" : "\"Well played! You earned that victory.\""),
+loss: isMarvel ? ""We'll get 'em in the sequel. Rematch?"" : (isDdlc ? ""Don't worry, every great writer revises their draft. Rematch?"" : ""Good game! Want to run it back?"")
+};
+bubble.textContent = lines[event] || lines.start;
 }
-
 window.goPage = function (id, btn) {
-  document.querySelectorAll(".page").forEach(function (p) { p.classList.remove("active"); });
-  document.getElementById(id).classList.add("active");
-  if (btn) {
-    document.querySelectorAll("nav button").forEach(function (b) { b.classList.remove("active"); });
-    btn.classList.add("active");
-  }
-  if (id === "p-trophies") renderTrophies();
+document.querySelectorAll(".page").forEach(function (p) { p.classList.remove("active"); });
+document.getElementById(id).classList.add("active");
+if (btn) {
+document.querySelectorAll("nav button").forEach(function (b) { b.classList.remove("active"); });
+btn.classList.add("active");
+}
+if (id === "p-trophies") renderTrophies();
 };
-
 window.toggleModal = function (id, show) {
-  document.getElementById(id).classList.toggle("open", show);
+document.getElementById(id).classList.toggle("open", show);
 };
-
 window.updateEvalVisibility = function () {
-  const bar = document.getElementById("evalBar");
-  const allowed = document.getElementById("chkEval").checked;
-  if (mode === "online" && !reviewMode) {
-    bar.classList.add("locked");
-  } else {
-    bar.classList.toggle("locked", !allowed);
-  }
+const bar = document.getElementById("evalBar");
+const allowed = document.getElementById("chkEval").checked;
+if (mode === "online" && !reviewMode) {
+bar.classList.add("locked");
+} else {
+bar.classList.toggle("locked", !allowed);
+}
 };
-
 window.setDdlcTheme = function () {
-  document.getElementById("selBoard").value = "ddlc";
-  document.getElementById("selPieces").value = "ddlc";
-  applyTheme();
-  playSfx("win");
-  alert("Doki Doki Literature Club theme & pieces equipped!");
+document.getElementById("selBoard").value = "ddlc";
+document.getElementById("selPieces").value = "ddlc";
+applyTheme();
+playSfx("win");
+alert("Doki Doki Literature Club theme & pieces equipped!");
 };
-
 window.applyTheme = function () {
   const b = document.getElementById("selBoard").value;
   const r = document.documentElement.style;
   const themes = {
-    wood: ["#F0D9B5", "#B58863"],
-    green: ["#EEEED2", "#769656"],
-    blue: ["#DEE3E6", "#8CA2AD"],
-    marvel: ["#F5E6D3", "#9E2A2B"],
-    ddlc: ["#FFEEF5", "#E498BA"],
-    cyber: ["#1E293B", "#0F172A"],
-    ice: ["#E0F2FE", "#38BDF8"],
-    volcano: ["#44403C", "#1C1917"],
-    emerald: ["#ECFDF5", "#047857"]
+    wood: new Array("#F0D9B5", "#B58863"),
+    green: new Array("#EEEED2", "#769656"),
+    blue: new Array("#DEE3E6", "#8CA2AD"),
+    marvel: new Array("#F5E6D3", "#9E2A2B"),
+    ddlc: new Array("#FFEEF5", "#E498BA"),
+    cyber: new Array("#1E293B", "#0F172A"),
+    ice: new Array("#E0F2FE", "#38BDF8"),
+    volcano: new Array("#44403C", "#1C1917"),
+    emerald: new Array("#ECFDF5", "#047857")
   };
   if (themes[b]) {
     r.setProperty("--light", themes[b].at(0));
@@ -238,8 +254,6 @@ function createPieceSvg(type, color) {
   let badgeTxt = "";
 
   if (style === "marvel") {
-    // White = Avengers (Iron Man K, Cap Q, Thor R, Spidey N, Strange B, SHIELD P)
-    // Black = Villains (Thanos K, Scarlet Witch Q, Ultron R, Venom N, Loki B, Hydra P)
     const wColors = { k: "#D92B2B", q: "#1D4ED8", r: "#64748B", n: "#EF4444", b: "#7C3AED", p: "#2563EB" };
     const bColors = { k: "#581C87", q: "#991B1B", r: "#374151", n: "#111827", b: "#15803D", p: "#166534" };
     const wBadges = { k: "IM", q: "CA", r: "TH", n: "SM", b: "DS", p: "A" };
@@ -331,7 +345,6 @@ function createPieceSvg(type, color) {
   }
   return svg;
 }
-
 
 function updateMaterialAndCaptures() {
   const start = { p: 8, n: 2, b: 2, r: 2, q: 1 };
@@ -445,116 +458,110 @@ function onSquareTap(sq) {
       if (match.flags.includes("p")) {
         pendingPromo = { from: selectedSq, to: sq };
         toggleModal("promoModal", true);
-        return;
-      }
-      executeMove({ from: selectedSq, to: sq });
-      return;
-    }
-  }
-  if (piece && piece.color === game.turn()) {
-    selectedSq = sq;
-  } else {
-    selectedSq = null;
-  }
-  renderBoard();
+return;
 }
-
+executeMove({ from: selectedSq, to: sq });
+return;
+}
+}
+if (piece && piece.color === game.turn()) {
+selectedSq = sq;
+} else {
+selectedSq = null;
+}
+renderBoard();
+}
 window.finishPromo = function (promoPiece) {
-  toggleModal("promoModal", false);
-  if (pendingPromo) {
-    executeMove({ from: pendingPromo.from, to: pendingPromo.to, promotion: promoPiece.toLowerCase() });
-    pendingPromo = null;
-  }
-};
-
-function executeMove(moveObj) {
-  const res = game.move(moveObj);
-  if (!res) return;
-  if (game.in_check()) { playSfx("check"); setBotQuote("check"); }
-  else if (res.captured) { playSfx("capture"); setBotQuote("capture"); }
-  else { playSfx("move"); }
-
-  if (wTime > 0) {
-    if (res.color === "w") wTime += incTime;
-    else bTime += incTime;
-    updateClocks();
-  }
-  selectedSq = null;
-  updateEvalBar();
-  renderBoard();
-
-  if (mode === "puzzle") {
-    if (res.san === puzzleTarget || game.in_checkmate()) {
-      unlockAchievement("puzzle_master");
-      finishMatch("Puzzle Solved! Brilliant Tactic!", "win");
-    } else {
-      game.undo();
-      renderBoard();
-      document.getElementById("statusTxt").textContent = "Not quite! Try another tactical move.";
-    }
-    return;
-  }
-
-  if (mode === "online" && onlineRoomId) {
-    db.ref("rooms/" + onlineRoomId).update({ fen: game.fen(), lastMove: moveObj, pgn: game.pgn() });
-  }
-
-  if (checkEndState()) return;
-
-  if (mode === "bot" && game.turn() !== playerColor) {
-    document.getElementById("statusTxt").textContent = activeMatchBot.name + " is thinking...";
-    setTimeout(function () {
-      if (!matchInProgress) return;
-      const aiMove = pickBotMove();
-      if (aiMove) {
-        const aiRes = game.move(aiMove);
-        if (game.in_check()) playSfx("check");
-        else if (aiRes && aiRes.captured) playSfx("capture");
-        else playSfx("move");
-      }
-      updateEvalBar();
-      renderBoard();
-      checkEndState();
-    }, 260);
-  } else {
-    document.getElementById("statusTxt").textContent = game.turn() === "w" ? "White's Turn" : "Black's Turn";
-  }
+toggleModal("promoModal", false);
+if (pendingPromo) {
+executeMove({ from: pendingPromo.from, to: pendingPromo.to, promotion: promoPiece.toLowerCase() });
+pendingPromo = null;
 }
-
+};
+function executeMove(moveObj) {
+const res = game.move(moveObj);
+if (!res) return;
+if (game.in_check()) { playSfx("check"); setBotQuote("check"); }
+else if (res.captured) { playSfx("capture"); setBotQuote("capture"); }
+else { playSfx("move"); }
+if (wTime > 0) {
+if (res.color === "w") wTime += incTime;
+else bTime += incTime;
+updateClocks();
+}
+selectedSq = null;
+updateEvalBar();
+renderBoard();
+if (mode === "puzzle") {
+if (res.san === activePuzzle.sol || game.in_checkmate()) {
+if (isDailyPuzzle) {
+profile.dailyDoneDate = new Date().toISOString().slice(0, 10);
+}
+unlockAchievement("puzzle_master");
+finishMatch(isDailyPuzzle ? "Daily Puzzle Solved!" : "Puzzle Solved!", "win");
+} else {
+game.undo();
+renderBoard();
+document.getElementById("statusTxt").textContent = "Not quite! Try another tactical move.";
+}
+return;
+}
+if (mode === "online" && onlineRoomId) {
+db.ref("rooms/" + onlineRoomId).update({ fen: game.fen(), lastMove: moveObj, pgn: game.pgn() });
+}
+if (checkEndState()) return;
+if (mode === "bot" && game.turn() !== playerColor) {
+document.getElementById("statusTxt").textContent = activeMatchBot.name + " is thinking...";
+setTimeout(function () {
+if (!matchInProgress) return;
+const aiMove = pickBotMove();
+if (aiMove) {
+const aiRes = game.move(aiMove);
+if (game.in_check()) playSfx("check");
+else if (aiRes && aiRes.captured) playSfx("capture");
+else playSfx("move");
+}
+updateEvalBar();
+renderBoard();
+checkEndState();
+}, 260);
+} else {
+document.getElementById("statusTxt").textContent = game.turn() === "w" ? "White's Turn" : "Black's Turn";
+}
+}
 const VALS = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
 function evalStatic(g) {
-  if (g.in_checkmate()) return g.turn() === "w" ? -99999 : 99999;
-  if (g.in_draw()) return 0;
-  let score = 0;
-  const b = g.board();
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
-      const p = b.at(r).at(c);
-      if (!p) continue;
-      const centerBonus = (3.5 - Math.abs(3.5 - r)) + (3.5 - Math.abs(3.5 - c));
-      const v = VALS[p.type] + centerBonus * 6;
-      score += p.color === "w" ? v : -v;
-    }
-  }
-  return score;
+if (g.in_checkmate()) return g.turn() === "w" ? -99999 : 99999;
+if (g.in_draw()) return 0;
+let score = 0;
+const b = g.board();
+for (let r = 0; r < 8; r++) {
+for (let c = 0; c < 8; c++) {
+const p = b.at(r).at(c);
+if (!p) continue;
+const centerBonus = (3.5 - Math.abs(3.5 - r)) + (3.5 - Math.abs(3.5 - c));
+const v = VALS[p.type] + centerBonus * 6;
+score += p.color === "w" ? v : -v;
 }
-
+}
+return score;
+}
 function minimax(g, depth, alpha, beta, maxW) {
-  if (depth === 0 || g.game_over()) return evalStatic(g);
-  const moves = g.moves({ verbose: true });
-  moves.sort(function (a, b) { return (b.captured ? 10 : 0) - (a.captured ? 10 : 0); });
-  if (maxW) {
-    let best = -Infinity;
-    for (let i = 0; i < moves.length; i++) {
-      g.move(moves.at(i));
-      best = Math.max(best, minimax(g, depth - 1, alpha, beta, false));
-      g.undo();
-      alpha = Math.max(alpha, best);
-      if (beta <= alpha) break;
-    }
-    return best;
-  } else {
-    let best = Infinity;
+if (depth === 0 || g.game_over()) return evalStatic(g);
+const moves = g.moves({ verbose: true });
+moves.sort(function (a, b) { return (b.captured ? 10 : 0) - (a.captured ? 10 : 0); });
+if (maxW) {
+let best = -Infinity;
+for (let i = 0; i < moves.length; i++) {
+g.move(moves.at(i));
+best = Math.max(best, minimax(g, depth - 1, alpha, beta, false));
+g.undo();
+alpha = Math.max(alpha, best);
+if (beta <= alpha) break;
+}
+return best;
+} else {
+let best = Infinity;
 for (let i = 0; i < moves.length; i++) {
 g.move(moves.at(i));
 best = Math.min(best, minimax(g, depth - 1, alpha, beta, true));
@@ -604,19 +611,31 @@ document.getElementById("btnUndo").disabled = true;
 document.getElementById("btnReview").disabled = (mode === "puzzle");
 document.getElementById("navActiveGame").style.display = "none";
 let eloDelta = 0;
-if (mode === "bot" || mode === "online" || mode === "puzzle") {
-const oppElo = mode === "bot" ? activeMatchBot.elo : (mode === "puzzle" ? 1400 : 1200);
-const expected = 1 / (1 + Math.pow(10, (oppElo - profile.elo) / 400));
+let catLabel = "";
+if (mode === "bot" || mode === "online") {
+const cat = getTimeCategory();
+catLabel = " " + cat.charAt(0).toUpperCase() + cat.slice(1);
+const curElo = profile.elos[cat] || 1200;
+const oppElo = mode === "bot" ? activeMatchBot.elo : 1200;
+const expected = 1 / (1 + Math.pow(10, (oppElo - curElo) / 400));
 const score = outcome === "win" ? 1 : (outcome === "draw" ? 0.5 : 0);
-eloDelta = mode === "puzzle" ? 8 : Math.round(32 * (score - expected));
-profile.elo = Math.max(100, profile.elo + eloDelta);
+eloDelta = Math.round(32 * (score - expected));
+profile.elos[cat] = Math.max(100, curElo + eloDelta);
+} else if (mode === "puzzle" && outcome === "win") {
+catLabel = " Puzzle";
+const curP = profile.elos.puzzle || 1200;
+const pRat = activePuzzle ? activePuzzle.rating : 1200;
+const expected = 1 / (1 + Math.pow(10, (pRat - curP) / 400));
+eloDelta = Math.max(5, Math.round(28 * (1 - expected)));
+profile.elos.puzzle = curP + eloDelta;
 }
 if (outcome === "win") {
 playSfx("win");
 setBotQuote("win");
 profile.streak = (profile.streak || 0) + 1;
 unlockAchievement("first_win");
-if (document.getElementById("selBoard").value === "ddlc") unlockAchievement("ddlc_win");
+if (document.getElementById("selBoard").value === "ddlc" || document.getElementById("selPieces").value === "ddlc") unlockAchievement("ddlc_win");
+if (document.getElementById("selPieces").value === "marvel") unlockAchievement("marvel_win");
 if (mode === "bot") {
 if (!profile.defeated.includes(activeMatchBot.elo)) profile.defeated.push(activeMatchBot.elo);
 if (activeMatchBot.elo >= 1500) unlockAchievement("club_1500");
@@ -627,10 +646,10 @@ renderBotList();
 setBotQuote("loss");
 profile.streak = 0;
 }
-const deltaStr = eloDelta !== 0 ? " (" + (eloDelta > 0 ? "+" : "") + eloDelta + " Elo)" : "";
+const deltaStr = eloDelta !== 0 ? " (" + (eloDelta > 0 ? "+" : "") + eloDelta + catLabel + " Elo)" : "";
 document.getElementById("statusTxt").textContent = resultText + deltaStr;
 if (mode === "online") unlockAchievement("online_gg");
-profile.archive.unshift(new Date().toLocaleDateString() + " - " + (mode === "bot" ? activeMatchBot.name : "Match") + " - " + resultText + deltaStr);
+profile.archive.unshift(new Date().toLocaleDateString() + " - " + (mode === "bot" ? activeMatchBot.name : (mode === "puzzle" ? "Puzzle" : "Match")) + " - " + resultText + deltaStr);
 saveProfile();
 renderBoard();
 }
@@ -691,7 +710,7 @@ document.getElementById("btnResign").disabled = (mode === "puzzle");
 document.getElementById("btnUndo").disabled = (mode === "online" || mode === "puzzle");
 document.getElementById("navActiveGame").style.display = "block";
 document.getElementById("chatCard").style.display = mode === "online" ? "block" : "none";
-document.getElementById("botName").textContent = "♔ " + profile.username + " (" + profile.elo + ")";
+document.getElementById("botName").textContent = "♔ " + profile.username + " (" + getActiveElo() + ")";
 game = customFen ? new Chess(customFen) : new Chess();
 if (customFen) {
 playerColor = game.turn();
@@ -718,12 +737,25 @@ document.getElementById("topName").textContent = activeMatchBot.avatar + " " + a
 setupMatch("bot");
 };
 window.startDailyPuzzle = function () {
-if (matchInProgress && !confirm("Abandon current match and try today's Tactical Puzzle?")) return;
-const p = PUZZLES.at(Math.floor(Math.random() * PUZZLES.length));
-puzzleTarget = p.sol;
-document.getElementById("topName").textContent = "🧩 Tactical Puzzle";
-document.getElementById("openingTxt").textContent = p.title;
-setupMatch("puzzle", p.fen);
+const today = new Date().toISOString().slice(0, 10);
+if (profile.dailyDoneDate === today) {
+return alert("You already solved today's Daily Puzzle! Play Normal Puzzles anytime for unlimited tactical training.");
+}
+if (matchInProgress && !confirm("Abandon current match and play today's Daily Puzzle?")) return;
+const dayNum = Math.floor(Date.now() / 86400000);
+activePuzzle = PUZZLES.at(dayNum % PUZZLES.length);
+isDailyPuzzle = true;
+document.getElementById("topName").textContent = "📅 Daily Puzzle (" + activePuzzle.rating + ")";
+document.getElementById("openingTxt").textContent = activePuzzle.title;
+setupMatch("puzzle", activePuzzle.fen);
+};
+window.startNormalPuzzle = function () {
+if (matchInProgress && !confirm("Abandon current match and start a Tactical Puzzle?")) return;
+activePuzzle = PUZZLES.at(Math.floor(Math.random() * PUZZLES.length));
+isDailyPuzzle = false;
+document.getElementById("topName").textContent = "🧩 Tactical Puzzle (" + activePuzzle.rating + ")";
+document.getElementById("openingTxt").textContent = activePuzzle.title;
+setupMatch("puzzle", activePuzzle.fen);
 };
 window.startLocal2P = function () {
 if (matchInProgress && !confirm("Abandon current match and start Pass & Play?")) return;
@@ -791,7 +823,7 @@ try {
 const cred = await auth.createUserWithEmailAndPassword(u.toLowerCase() + "@lxc.chess", p);
 profile.uid = cred.user.uid;
 profile.username = u;
-await db.ref("users/" + u.toLowerCase()).set({ uid: cred.user.uid, username: u, elo: profile.elo, online: true });
+await db.ref("users/" + u.toLowerCase()).set({ uid: cred.user.uid, username: u, elos: profile.elos, online: true });
 saveProfile();
 toggleModal("authModal", false);
 } catch (e) { alert(e.message); }
@@ -804,7 +836,7 @@ const cred = await auth.signInWithEmailAndPassword(u.toLowerCase() + "@lxc.chess
 profile.uid = cred.user.uid;
 profile.username = u;
 const snap = await db.ref("users/" + u.toLowerCase()).get();
-if (snap.exists() && snap.val().elo) profile.elo = snap.val().elo;
+if (snap.exists() && snap.val().elos) profile.elos = snap.val().elos;
 saveProfile();
 toggleModal("authModal", false);
 listenForInvites();
@@ -935,6 +967,23 @@ function unlockAchievement(id) {
 if (!profile.achievements.includes(id)) profile.achievements.push(id);
 }
 function renderTrophies() {
+const rBox = document.getElementById("ratingsBox");
+if (rBox) {
+rBox.innerHTML = "";
+const cats = new Array(
+{ k: "bullet", label: "⚡ Bullet (1+0)" },
+{ k: "blitz", label: "🔥 Blitz (3+2)" },
+{ k: "rapid", label: "⏱ Rapid (10+0)" },
+{ k: "classical", label: "🏛 Classical" },
+{ k: "puzzle", label: "🧩 Puzzles" }
+);
+cats.forEach(function (c) {
+const tile = document.createElement("div");
+tile.style.cssText = "background:#23211E;padding:9px;border-radius:8px;border:1px solid #3A3732;";
+tile.textContent = c.label + ": " + (profile.elos[c.k] || 1200);
+rBox.appendChild(tile);
+});
+}
 const box = document.getElementById("achBox");
 box.innerHTML = "";
 ACHIEVEMENTS.forEach(function (a) {
@@ -963,15 +1012,17 @@ arch.appendChild(row);
 });
 }
 }
-function saveProfile() {
+window.saveProfile = function () {
 localStorage.setItem("lxc_profile", JSON.stringify(profile));
 const st = document.getElementById("hdrStreak");
 if (st) st.textContent = "🔥" + (profile.streak || 0);
-document.getElementById("hdrUser").textContent = profile.username + " (" + profile.elo + ")";
+const cat = getTimeCategory();
+const label = cat.charAt(0).toUpperCase() + cat.slice(1);
+document.getElementById("hdrUser").textContent = profile.username + " (" + (profile.elos[cat] || 1200) + " " + label + ")";
 if (profile.uid && db) {
-db.ref("users/" + profile.username.toLowerCase()).update({ elo: profile.elo });
+db.ref("users/" + profile.username.toLowerCase()).update({ elos: profile.elos });
 }
-}
+};
 if (auth) {
 auth.onAuthStateChanged(function (user) {
 if (user) {
