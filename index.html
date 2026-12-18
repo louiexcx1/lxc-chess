@@ -177,21 +177,32 @@
       <div class="card">
         <h2>⚙ Designers & Settings</h2>
         <label style="font-size:0.82rem;color:#bbb;">Board Theme</label>
+                <label style="font-size:0.82rem;color:#bbb;">Board Theme (10 Styles)</label>
         <select id="selBoard" onchange="applyTheme()">
-          <option value="wood">Classic Wood</option>
-          <option value="green">Chess.com Green</option>
-          <option value="blue">Midnight Blue</option>
-          <option value="ddlc">🌸 DDLC Sakura</option>
+          <option value="wood">🪵 Classic Tournament Wood</option>
+          <option value="green">🟩 Chess.com Green</option>
+          <option value="blue">🌊 Midnight Ocean Blue</option>
+          <option value="marvel">🦸 Marvel Stark Tech</option>
+          <option value="ddlc">🌸 DDLC Sakura Club</option>
+          <option value="cyber">⚡ Cyberpunk Neon Grid</option>
+          <option value="ice">❄️ Frozen Glacier</option>
+          <option value="volcano">🌋 Volcanic Obsidian</option>
+          <option value="emerald">👑 Royal Emerald & Gold</option>
           <option value="custom">🎨 Custom Board Colors</option>
         </select>
         <div class="row">
           <div><label style="font-size:0.75rem;">Light Square</label><input type="color" id="colLight" value="#F0D9B5" onchange="applyTheme()" /></div>
           <div><label style="font-size:0.75rem;">Dark Square</label><input type="color" id="colDark" value="#B58863" onchange="applyTheme()" /></div>
         </div>
-        <label style="font-size:0.82rem;color:#bbb;">Piece Set</label>
+        <label style="font-size:0.82rem;color:#bbb;">Piece Set (8 Sets)</label>
         <select id="selPieces" onchange="applyTheme()">
-          <option value="staunton">Sculpted Staunton</option>
+          <option value="staunton">♟ Sculpted Staunton</option>
+          <option value="marvel">🦸 Marvel Heroes vs Villains</option>
           <option value="ddlc">🌸 DDLC Character Pieces</option>
+          <option value="neon">⚡ Cyberpunk Neon</option>
+          <option value="royal">👑 Royal Gold & Obsidian</option>
+          <option value="glass">🧊 Frosted Crystal</option>
+          <option value="minimal">◼ Minimalist Geometric</option>
           <option value="custom">🎨 Custom Piece Colors</option>
         </select>
         <div class="row">
