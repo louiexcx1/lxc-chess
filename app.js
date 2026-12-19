@@ -305,10 +305,9 @@ function createPieceSvg(type, color) {
     fill = isW ? document.getElementById("colW").value : document.getElementById("colB").value;
     accent = document.getElementById("colAcc").value;
   } else if (style === "heathers") {
-    const wc = { k: "#C81D25", q: "#E11D48", r: "#15803D", n: "#EAB308", b: "#16A34A", p: "#FACC15" };
-    const bc = { k: "#1F2937", q: "#1D4ED8", r: "#374151", n: "#2563EB", b: "#111827", p: "#3B82F6" };
-    fill = isW ? wc[type] : bc[type];
-    stroke = isW ? "#FEF08A" : "#93C5FD";
+    fill = isW ? "#B91C1C" : "#18181B";
+    stroke = isW ? "#FACC15" : "#38BDF8";
+    accent = isW ? "#16A34A" : "#2563EB";
   }
 
   const ns = ["http:/", ["www", "w3", "org"].join("."), "2000", "svg"].join("/");
@@ -724,23 +723,23 @@ updateClocks();
 }, 1000);
 }
 function setupMatch(newMode, customFen) {
-mode = newMode;
-matchInProgress = true;
-reviewMode = false;
-document.getElementById("reviewBar").style.display = "none";
-document.getElementById("btnReview").disabled = true;
-document.getElementById("btnResign").disabled = (mode === "puzzle");
-document.getElementById("btnUndo").disabled = (mode === "online" || mode === "puzzle");
-document.getElementById("navActiveGame").style.display = "block";
-document.getElementById("chatCard").style.display = mode === "online" ? "block" : "none";
-document.getElementById("botName").textContent = "♔ " + profile.username + " (" + getActiveElo() + ")";
-game = customFen ? new Chess(customFen) : new Chess();
-if (customFen) {
-playerColor = game.turn();
-} else {
-const c = document.getElementById("selColor").value;
-playerColor = c === "r" ? (Math.random() < 0.5 ? "w" : "b") : c;
-}
+  mode = newMode;
+  matchInProgress = true;
+  reviewMode = false;
+  document.getElementById("reviewBar").style.display = "none";
+  document.getElementById("btnReview").disabled = true;
+  document.getElementById("btnResign").disabled = (mode === "puzzle");
+  document.getElementById("btnUndo").disabled = (mode === "online" || mode === "puzzle");
+  document.getElementById("navActiveGame").style.display = "block";
+  document.getElementById("chatCard").style.display = mode === "online" ? "block" : "none";
+  document.getElementById("botName").textContent = formatPlayerTag(profile.username) + " (" + getActiveElo() + ")";
+  game = customFen ? new Chess(customFen) : new Chess();
+  if (customFen) {
+    playerColor = game.turn();
+  } else {
+    const c = document.getElementById("selColor").value;
+    playerColor = c === "r" ? (Math.random() < 0.5 ? "w" : "b") : c;
+  }
 selectedSq = null;
 setBotQuote("start");
 document.getElementById("statusTxt").textContent = mode === "puzzle" ? "Find the Best Move!" : "Your Turn";
@@ -926,33 +925,34 @@ window.declineInvite = async function () {
 await db.ref("invites/" + profile.username.toLowerCase()).set(null);
 };
 function joinOnlineRoom(roomId, color, oppName) {
-onlineRoomId = roomId;
-setupMatch("online");
-playerColor = color;
-document.getElementById("topName").textContent = "🟢 " + oppName + " (Online)";
-renderBoard();
-db.ref("rooms/" + roomId).on("value", function (snap) {
-const data = snap.val();
-if (!data) return;
-if (data.resignedBy && data.resignedBy !== profile.username && matchInProgress) {
-finishMatch(data.resignedBy + " Resigned! You Win!", "win");
-return;
-}
-if (data.fen && data.fen !== game.fen()) {
-game.load(data.fen);
-playSfx("move");
-renderBoard();
-checkEndState();
-}
-const chatBox = document.getElementById("chatMsgs");
-chatBox.innerHTML = "";
-Object.values(data.chat || {}).forEach(function (m) {
-const line = document.createElement("div");
-line.textContent = m.u + ": " + m.t;
-chatBox.appendChild(line);
-});
-chatBox.scrollTop = chatBox.scrollHeight;
-});
+  onlineRoomId = roomId;
+  setupMatch("online");
+  playerColor = color;
+  document.getElementById("topName").textContent = "🟢 " + formatPlayerTag(oppName) + " (Online)";
+  renderBoard();
+
+  db.ref("rooms/" + roomId).on("value", function (snap) {
+    const data = snap.val();
+    if (!data) return;
+    if (data.resignedBy && data.resignedBy !== profile.username && matchInProgress) {
+      finishMatch(formatPlayerTag(data.resignedBy) + " Resigned! You Win!", "win");
+      return;
+    }
+    if (data.fen && data.fen !== game.fen()) {
+      game.load(data.fen);
+      playSfx("move");
+      renderBoard();
+      checkEndState();
+    }
+    const chatBox = document.getElementById("chatMsgs");
+    chatBox.innerHTML = "";
+    Object.values(data.chat || {}).forEach(function (m) {
+      const line = document.createElement("div");
+      line.textContent = formatPlayerTag(m.u) + ": " + m.t;
+      chatBox.appendChild(line);
+    });
+    chatBox.scrollTop = chatBox.scrollHeight;
+  });
 }
 window.sendChat = async function (quickText) {
 const input = document.getElementById("txtChat");
@@ -1035,27 +1035,33 @@ arch.appendChild(row);
 });
 }
 }
+function formatPlayerTag(name) {
+  if (!name) return "Guest";
+  return name.toLowerCase() === "louiexcx1" ? "👑 GM " + name : name;
+}
 window.saveProfile = function () {
-localStorage.setItem("lxc_profile", JSON.stringify(profile));
-const st = document.getElementById("hdrStreak");
-if (st) st.textContent = "🔥" + (profile.streak || 0);
-const cat = getTimeCategory();
-const label = cat.charAt(0).toUpperCase() + cat.slice(1);
-document.getElementById("hdrUser").textContent = profile.username + " (" + (profile.elos[cat] || 1200) + " " + label + ")";
-if (profile.uid && db) {
-db.ref("users/" + profile.username.toLowerCase()).update({ elos: profile.elos });
-}
+  localStorage.setItem("lxc_profile", JSON.stringify(profile));
+  const st = document.getElementById("hdrStreak");
+  if (st) st.textContent = "🔥" + (profile.streak || 0);
+  const cat = getTimeCategory();
+  const label = cat.charAt(0).toUpperCase() + cat.slice(1);
+  document.getElementById("hdrUser").textContent = formatPlayerTag(profile.username) + " (" + (profile.elos[cat] || 1200) + " " + label + ")";
+  if (profile.uid && db) {
+    db.ref("users/" + profile.username.toLowerCase()).update({ elos: profile.elos });
+  }
 };
+
 if (auth) {
-auth.onAuthStateChanged(function (user) {
-if (user) {
-profile.uid = user.uid;
-saveProfile();
-loadFriends();
-listenForInvites();
+  auth.onAuthStateChanged(function (user) {
+    if (user) {
+      profile.uid = user.uid;
+      saveProfile();
+      loadFriends();
+      listenForInvites();
+    }
+  });
 }
-});
-}
+
 saveProfile();
 renderBotList();
 renderBoard();
