@@ -16,7 +16,7 @@ try {
 } catch (e) { console.warn("Firebase init:", e); }
 
 const BOTS = new Array(
-  { elo: 100, name: "Teni", avatar: "😴", tier: 1, depth: 1, blunder: 0.75 },
+  { elo: 100, name: "Barnaby", avatar: "😴", tier: 1, depth: 1, blunder: 0.75 },
   { elo: 200, name: "Tilly", avatar: "🎲", tier: 1, depth: 1, blunder: 0.65 },
   { elo: 300, name: "Ollie", avatar: "🐣", tier: 1, depth: 1, blunder: 0.55 },
   { elo: 400, name: "Pip", avatar: "🐾", tier: 1, depth: 1, blunder: 0.48 },
