@@ -81,8 +81,8 @@ const ACHIEVEMENTS = new Array(
   { id: "puzzle_master", title: "Tactical Sharpness", desc: "Solve a Daily or Normal Tactical Puzzle" },
   { id: "club_1500", title: "Club Tactician", desc: "Defeat a 1500+ Elo bot" },
   { id: "gm_2600", title: "Grandmaster Slayer", desc: "Defeat a 2600+ Elo bot" },
-  { id: "online_gg", title: "Friendly Rivalry", desc: "Complete an online match with a friend" }
-  { id: "heathers_win", title: "Mythic Bitch", desc: "Win a match using the Heathers theme & pieces" },
+  { id: "online_gg", title: "Friendly Rivalry", desc: "Complete an online match with a friend" },
+  { id: "heathers_win", title: "Mythic Bitch", desc: "Win a match using the Heathers theme & pieces" }
 );
 
 let game = new Chess();
