@@ -973,45 +973,23 @@ function unlockAchievement(id) {
 if (!profile.achievements.includes(id)) profile.achievements.push(id);
 }
 function renderTrophies() {
-  const rb = document.getElementById("ratingsBox");
-  if (rb) {
-    rb.innerHTML = "";
-    new Array("bullet", "blitz", "rapid", "classical", "puzzle").forEach(function (k) {
-      const tile = document.createElement("div");
-      tile.style.cssText = "background:#23211E;padding:10px;border-radius:8px;border:1px solid #3A3732;display:flex;justify-content:space-between;font-weight:700;";
-      tile.textContent = k.toUpperCase() + ": " + (profile.elos[k] || 1200);
-      rb.appendChild(tile);
-    });
-  }
-  const ab = document.getElementById("achBox");
-  ab.innerHTML = "";
-  ACHIEVEMENTS.forEach(function (a) {
-    const card = document.createElement("div");
-    card.className = "ach" + (profile.achievements.includes(a.id) ? " on" : "");
-    const title = document.createElement("div");
-    title.style.fontWeight = "800";
-    title.textContent = a.title;
-    const desc = document.createElement("div");
-    desc.style.cssText = "font-size:0.8rem;color:#bbb;margin-top:2px;";
-    desc.textContent = a.desc;
-    card.appendChild(title);
-    card.appendChild(desc);
-    ab.appendChild(card);
-  });
-  const arch = document.getElementById("archiveBox");
-  arch.innerHTML = "";
-  if (!profile.archive.length) {
-    arch.textContent = "No games yet.";
-  } else {
-    profile.archive.forEach(function (e) {
-      const row = document.createElement("div");
-      row.style.cssText = "padding:6px 0;border-bottom:1px solid #36332E;";
-      row.textContent = e;
-      arch.appendChild(row);
-    });
-  }
+const rBox = document.getElementById("ratingsBox");
+if (rBox) {
+rBox.innerHTML = "";
+const cats = new Array(
+{ k: "bullet", label: "⚡ Bullet (1+0)" },
+{ k: "blitz", label: "🔥 Blitz (3+2)" },
+{ k: "rapid", label: "⏱ Rapid (10+0)" },
+{ k: "classical", label: "🏛 Classical" },
+{ k: "puzzle", label: "🧩 Puzzles" }
+);
+cats.forEach(function (c) {
+const tile = document.createElement("div");
+tile.style.cssText = "background:#23211E;padding:9px;border-radius:8px;border:1px solid #3A3732;";
+tile.textContent = c.label + ": " + (profile.elos[c.k] || 1200);
+rBox.appendChild(tile);
+});
 }
-
 const box = document.getElementById("achBox");
 box.innerHTML = "";
 ACHIEVEMENTS.forEach(function (a) {
