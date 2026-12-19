@@ -1037,7 +1037,7 @@ arch.appendChild(row);
 }
 function formatPlayerTag(name) {
   if (!name) return "Guest";
-  return name.toLowerCase() === "louiexcx1" ? "👑 GM " + name : name;
+  return name.trim().toLowerCase() === "louiexcx1" ? "👑 GM " + name.trim() : name.trim();
 }
 window.saveProfile = function () {
   localStorage.setItem("lxc_profile", JSON.stringify(profile));
