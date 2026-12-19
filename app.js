@@ -1041,56 +1041,26 @@ arch.appendChild(row);
 }
 }
 window.saveProfile = function () {
-  localStorage.setItem("lxc_profile", JSON.stringify(profile));
-  const st = document.getElementById("hdrStreak");
-  if (st) st.textContent = "🔥" + (profile.streak || 0);
-  const cat = getTimeCategory();
-  document.getElementById("hdrUser").textContent = profile.username + " (" + (profile.elos[cat] || 1200) + " " + cat.charAt(0).toUpperCase() + cat.slice(1) + ")";
-  if (profile.uid && db) {
-    db.ref("users/" + profile.username.toLowerCase()).update({
-      elos: profile.elos,
-      streak: profile.streak || 0,
-      defeated: profile.defeated || new Array(),
-      achievements: profile.achievements || new Array(),
-      archive: (profile.archive || new Array()).slice(0, 30),
-      dailyDoneDate: profile.dailyDoneDate || ""
-    });
-  }
+localStorage.setItem("lxc_profile", JSON.stringify(profile));
+const st = document.getElementById("hdrStreak");
+if (st) st.textContent = "🔥" + (profile.streak || 0);
+const cat = getTimeCategory();
+const label = cat.charAt(0).toUpperCase() + cat.slice(1);
+document.getElementById("hdrUser").textContent = profile.username + " (" + (profile.elos[cat] || 1200) + " " + label + ")";
+if (profile.uid && db) {
+db.ref("users/" + profile.username.toLowerCase()).update({ elos: profile.elos });
+}
 };
-
-function syncFromCloud(uName) {
-  if (!db || !uName || uName === "Guest") return;
-  db.ref("users/" + uName.toLowerCase()).once("value", function (s) {
-    const d = s.val();
-    if (!d) return;
-    if (d.elos) profile.elos = Object.assign(profile.elos, d.elos);
-    if (typeof d.streak === "number") profile.streak = d.streak;
-    if (Array.isArray(d.defeated)) profile.defeated = d.defeated;
-    if (Array.isArray(d.achievements)) profile.achievements = d.achievements;
-    if (Array.isArray(d.archive)) profile.archive = d.archive;
-    if (d.dailyDoneDate) profile.dailyDoneDate = d.dailyDoneDate;
-    localStorage.setItem("lxc_profile", JSON.stringify(profile));
-    const st = document.getElementById("hdrStreak");
-    if (st) st.textContent = "🔥" + (profile.streak || 0);
-    const cat = getTimeCategory();
-    document.getElementById("hdrUser").textContent = profile.username + " (" + (profile.elos[cat] || 1200) + " " + cat.charAt(0).toUpperCase() + cat.slice(1) + ")";
-    renderBotList();
-  });
-}
-
 if (auth) {
-  auth.onAuthStateChanged(function (u) {
-    if (u) {
-      profile.uid = u.uid;
-      if (u.email) profile.username = u.email.split("@").at(0);
-      syncFromCloud(profile.username);
-      loadFriends();
-      listenForInvites();
-    }
-  });
+auth.onAuthStateChanged(function (user) {
+if (user) {
+profile.uid = user.uid;
+saveProfile();
+loadFriends();
+listenForInvites();
 }
-
-
+});
+}
 saveProfile();
 renderBotList();
 renderBoard();
