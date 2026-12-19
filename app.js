@@ -214,25 +214,13 @@ playSfx("win");
 alert("Doki Doki Literature Club theme & pieces equipped!");
 };
 window.setMarvelTheme = function () {
-document.getElementById("selBoard").value = "marvel";
-document.getElementById("selPieces").value = "marvel";
-applyTheme();
-playSfx("win");
-alert("Marvel Stark Tech board & Avengers vs Villains pieces equipped!");
-} ;window.applyTheme = function () {
-  const b = document.getElementById("selBoard").value;
-  const r = document.documentElement.style;
-  const themes = {
-    wood: new Array("#F0D9B5", "#B58863"),
-    green: new Array("#EEEED2", "#769656"),
-    blue: new Array("#DEE3E6", "#8CA2AD"),
-    marvel: new Array("#F5E6D3", "#9E2A2B"),
-    ddlc: new Array("#FFEEF5", "#E498BA"),
-    cyber: new Array("#1E293B", "#0F172A"),
-    ice: new Array("#E0F2FE", "#38BDF8"),
-    volcano: new Array("#44403C", "#1C1917"),
-    emerald: new Array("#ECFDF5", "#047857")
-  };
+  document.getElementById("selBoard").value = "marvel";
+  document.getElementById("selPieces").value = "marvel";
+  applyTheme();
+  playSfx("win");
+  alert("Marvel Stark Tech board & Avengers vs Villains pieces equipped!");
+};
+
 window.setHeathersTheme = function () {
   document.getElementById("selBoard").value = "heathers";
   document.getElementById("selPieces").value = "heathers";
@@ -240,6 +228,22 @@ window.setHeathersTheme = function () {
   playSfx("win");
   alert("Westerburg High board & Heathers pieces equipped!");
 };
+
+window.applyTheme = function () {
+  const b = document.getElementById("selBoard").value;
+  const r = document.documentElement.style;
+  const themes = {
+    wood: new Array("#F0D9B5", "#B58863"),
+    green: new Array("#EEEED2", "#769656"),
+    blue: new Array("#DEE3E6", "#8CA2AD"),
+    heathers: new Array("#F7EDE2", "#8B1E3F"),
+    marvel: new Array("#F5E6D3", "#9E2A2B"),
+    ddlc: new Array("#FFEEF5", "#E498BA"),
+    cyber: new Array("#1E293B", "#0F172A"),
+    ice: new Array("#E0F2FE", "#38BDF8"),
+    volcano: new Array("#44403C", "#1C1917"),
+    emerald: new Array("#ECFDF5", "#047857")
+  };
   if (themes[b]) {
     r.setProperty("--light", themes[b].at(0));
     r.setProperty("--dark", themes[b].at(1));
