@@ -476,7 +476,6 @@ function onSquareTap(sq) {
       executeMove({ from: selectedSq, to: sq });
       return;
     }
-}
 if (piece && piece.color === game.turn()) {
 selectedSq = sq;
 } else {
