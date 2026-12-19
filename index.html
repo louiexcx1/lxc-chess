@@ -280,11 +280,11 @@
     var c1 = ["https:/", ["cdnjs", "cloudflare", "com"].join("."), "ajax", "libs", "chess.js", "0.10.3", "chess.min.js"].join("/");
     var c2 = ["https:/", ["unpkg", "com"].join("."), "chess.js@0.10.3", "chess.min.js"].join("/");
     var g = ["https:/", ["www", "gstatic", "com"].join("."), "firebasejs", "10.12.2", ""].join("/");
-    function startApp() {
+        function startApp() {
       loadScript(g + "firebase-app-compat.js", function () {
         loadScript(g + "firebase-auth-compat.js", function () {
           loadScript(g + "firebase-database-compat.js", function () {
-            loadScript("app.js");
+            loadScript("app.js?v=10");
           });
         });
       });
