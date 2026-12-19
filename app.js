@@ -461,8 +461,12 @@ function onSquareTap(sq) {
     const moves = game.moves({ square: selectedSq, verbose: true });
     const match = moves.find(function (m) { return m.to === sq; });
     if (match) {
-      if (match.flags.includes("p")) {
-        pendingPromo = { from: selectedSq, to: sq };
+         if (match.flags.includes("p")) {
+     pendingPromo = { from: selectedSq, to: sq };
+     toggleModal("promoModal", true);
+     return;
+   }
+
         toggleModal("promoModal", true);
 return;
 }
