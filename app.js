@@ -1082,7 +1082,7 @@ if (auth) {
   auth.onAuthStateChanged(function (u) {
     if (u) {
       profile.uid = u.uid;
-      if (u.email) profile.username = u.email.split("@")[0];
+   if (u.email) profile.username = u.email.replace("@lxc.chess", "");
       syncFromCloud(profile.username);
       loadFriends();
       listenForInvites();
