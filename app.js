@@ -467,12 +467,15 @@ function onSquareTap(sq) {
      return;
    }
 
+    if (match) {
+      if (match.flags.includes("p")) {
+        pendingPromo = { from: selectedSq, to: sq };
         toggleModal("promoModal", true);
-return;
-}
-executeMove({ from: selectedSq, to: sq });
-return;
-}
+        return;
+      }
+      executeMove({ from: selectedSq, to: sq });
+      return;
+    }
 }
 if (piece && piece.color === game.turn()) {
 selectedSq = sq;
