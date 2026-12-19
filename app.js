@@ -176,55 +176,49 @@ function setBotQuote(event) {
   const isDdlc = theme === "ddlc" || pieces === "ddlc";
   const isMarvel = theme === "marvel" || pieces === "marvel";
   const lines = {
-    start: isMarvel ? "\"Avengers assemble! Show me your endgame strategy.\"" : (isDdlc ? "\"Welcome to the Literature Club! Let's write a poem on the 64 squares~\"" : "\"Good luck! Show me what you've got.\""),
-    capture: isMarvel ? "\"Direct hit! That piece just got snapped off the board.\"" : (isDdlc ? "\"Ehehe~ That piece belongs in my poem now!\"" : "\"Ooh, nice exchange! Things are heating up.\""),
-    check: isMarvel ? "\"Incoming! Your King is under fire—Check!\"" : (isDdlc ? "\"Careful! Your King's heart is beating fast—Check!\"" : "\"Check! Watch your King closely.\""),
-    win: isMarvel ? "\"Victory! Worthy of lifting Mjolnir!\"" : (isDdlc ? "\"Amazing match! You're a true Literature Club Grandmaster~\"" : "\"Well played! You earned that victory.\""),
-    loss: isMarvel ? "\"We'll get 'em in the sequel. Rematch?\"" : (isDdlc ? "\"Don't worry, every great writer revises their draft. Rematch?\"" : "\"Good game! Want to run it back?\"")
-  };
-  bubble.textContent = lines[event] || lines.start;
+    start: isMarvel ? "Avengers assemble! Show me your endgame strategy." : (isDdlc ? "Welcome to the Literature Club! Let's write a poem on the 64 squares~" : "Good luck! Show me what you've got."),
+    capture: isMarvel ? "Direct hit! That piece just got snapped off the board." : (isDdlc ? "Ehehe~ That piece belongs in my poem now!" : "Ooh, nice exchange! Things are heating up."),
+    check: isMarvel ? "Incoming! Your King is under fire—Check!" : (isDdlc ? "Careful! Your King's heart is beating fast—Check!" : "Check! Watch your King closely."),
+    win: isMarvel ? "Victory! Worthy of lifting Mjolnir!" : (isDdlc ? "Amazing match! You're a true Literature Club Grandmaster~" : "Well played! You earned that victory."),
+loss: isMarvel ? "We'll get 'em in the sequel. Rematch?" : (isDdlc ? "Don't worry, every great writer revises their draft. Rematch?" : "Good game! Want to run it back?")
+};
+bubble.textContent = lines[event] || lines.start;
 }
-
 window.goPage = function (id, btn) {
-  document.querySelectorAll(".page").forEach(function (p) { p.classList.remove("active"); });
-  document.getElementById(id).classList.add("active");
-  if (btn) {
-    document.querySelectorAll("nav button").forEach(function (b) { b.classList.remove("active"); });
-    btn.classList.add("active");
-  }
-  if (id === "p-trophies") renderTrophies();
+document.querySelectorAll(".page").forEach(function (p) { p.classList.remove("active"); });
+document.getElementById(id).classList.add("active");
+if (btn) {
+document.querySelectorAll("nav button").forEach(function (b) { b.classList.remove("active"); });
+btn.classList.add("active");
+}
+if (id === "p-trophies") renderTrophies();
 };
-
 window.toggleModal = function (id, show) {
-  document.getElementById(id).classList.toggle("open", show);
+document.getElementById(id).classList.toggle("open", show);
 };
-
 window.updateEvalVisibility = function () {
-  const bar = document.getElementById("evalBar");
-  const allowed = document.getElementById("chkEval").checked;
-  if (mode === "online" && !reviewMode) {
-    bar.classList.add("locked");
-  } else {
-    bar.classList.toggle("locked", !allowed);
-  }
+const bar = document.getElementById("evalBar");
+const allowed = document.getElementById("chkEval").checked;
+if (mode === "online" && !reviewMode) {
+bar.classList.add("locked");
+} else {
+bar.classList.toggle("locked", !allowed);
+}
 };
-
 window.setDdlcTheme = function () {
-  document.getElementById("selBoard").value = "ddlc";
-  document.getElementById("selPieces").value = "ddlc";
-  applyTheme();
-  playSfx("win");
-  alert("Doki Doki Literature Club theme & pieces equipped!");
+document.getElementById("selBoard").value = "ddlc";
+document.getElementById("selPieces").value = "ddlc";
+applyTheme();
+playSfx("win");
+alert("Doki Doki Literature Club theme & pieces equipped!");
 };
-
 window.setMarvelTheme = function () {
-  document.getElementById("selBoard").value = "marvel";
-  document.getElementById("selPieces").value = "marvel";
-  applyTheme();
-  playSfx("win");
-  alert("Marvel Stark Tech board & Avengers vs Villains pieces equipped!");
-};
-window.applyTheme = function () {
+document.getElementById("selBoard").value = "marvel";
+document.getElementById("selPieces").value = "marvel";
+applyTheme();
+playSfx("win");
+alert("Marvel Stark Tech board & Avengers vs Villains pieces equipped!");
+};window.applyTheme = function () {
   const b = document.getElementById("selBoard").value;
   const r = document.documentElement.style;
   const themes = {
