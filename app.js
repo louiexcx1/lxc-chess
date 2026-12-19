@@ -82,6 +82,7 @@ const ACHIEVEMENTS = new Array(
   { id: "club_1500", title: "Club Tactician", desc: "Defeat a 1500+ Elo bot" },
   { id: "gm_2600", title: "Grandmaster Slayer", desc: "Defeat a 2600+ Elo bot" },
   { id: "online_gg", title: "Friendly Rivalry", desc: "Complete an online match with a friend" }
+  { id: "heathers_win", title: "Mythic Bitch", desc: "Win a match using the Heathers theme & pieces" },
 );
 
 let game = new Chess();
@@ -218,7 +219,7 @@ document.getElementById("selPieces").value = "marvel";
 applyTheme();
 playSfx("win");
 alert("Marvel Stark Tech board & Avengers vs Villains pieces equipped!");
-};window.applyTheme = function () {
+} ;window.applyTheme = function () {
   const b = document.getElementById("selBoard").value;
   const r = document.documentElement.style;
   const themes = {
@@ -232,6 +233,13 @@ alert("Marvel Stark Tech board & Avengers vs Villains pieces equipped!");
     volcano: new Array("#44403C", "#1C1917"),
     emerald: new Array("#ECFDF5", "#047857")
   };
+window.setHeathersTheme = function () {
+  document.getElementById("selBoard").value = "heathers";
+  document.getElementById("selPieces").value = "heathers";
+  applyTheme();
+  playSfx("win");
+  alert("Westerburg High board & Heathers pieces equipped!");
+};
   if (themes[b]) {
     r.setProperty("--light", themes[b].at(0));
     r.setProperty("--dark", themes[b].at(1));
@@ -292,6 +300,11 @@ function createPieceSvg(type, color) {
   } else if (style === "custom") {
     fill = isW ? document.getElementById("colW").value : document.getElementById("colB").value;
     accent = document.getElementById("colAcc").value;
+  } else if (style === "heathers") {
+    const wc = { k: "#C81D25", q: "#E11D48", r: "#15803D", n: "#EAB308", b: "#16A34A", p: "#FACC15" };
+    const bc = { k: "#1F2937", q: "#1D4ED8", r: "#374151", n: "#2563EB", b: "#111827", p: "#3B82F6" };
+    fill = isW ? wc[type] : bc[type];
+    stroke = isW ? "#FEF08A" : "#93C5FD";
   }
 
   const ns = ["http:/", ["www", "w3", "org"].join("."), "2000", "svg"].join("/");
