@@ -470,7 +470,7 @@ function renderBoard() {
 function onSquareTap(sq) {
   if (!matchInProgress || reviewMode || game.game_over()) return;
   if (mode === "bot" && game.turn() !== playerColor) return;
-  if (mode === "online" && game.turn() !== playerColor) return;
+  if (mode === "online" && !onlineGameStarted) return;
 
   const piece = game.get(sq);
   if (selectedSq) {
@@ -895,45 +895,46 @@ box.appendChild(row);
 });
 }
 window.challengeFriend = async function (fname) {
-const roomId = "room_" + Date.now();
-await db.ref("rooms/" + roomId).set({ fen: new Chess().fen(), white: profile.username, black: fname, chat: {} });
-await db.ref("invites/" + fname.toLowerCase()).set({ from: profile.username, roomId: roomId });
-joinOnlineRoom(roomId, "w", fname);
+  const roomId = "room_" + Date.now();
+  await db.ref("rooms/" + roomId).set({
+    fen: new Chess().fen(),
+    white: profile.username,
+    black: fname,
+    accepted: false,
+    timeVal: document.getElementById("selTime").value,
+    chat: {}
+  });
+  await db.ref("invites/" + fname.toLowerCase()).set({ from: profile.username, roomId: roomId });
+  joinOnlineRoom(roomId, "w", fname, false);
 };
-function listenForInvites() {
-if (!profile.uid) return;
-db.ref("invites/" + profile.username.toLowerCase()).on("value", function (snap) {
-const inv = snap.val();
-const card = document.getElementById("inviteCard");
-if (inv) {
-incomingInvite = inv;
-document.getElementById("inviteTxt").textContent = inv.from + " challenged you to an Online Match!";
-card.style.display = "block";
-} else {
-card.style.display = "none";
-}
-});
-}
+
 window.acceptInvite = async function () {
-if (!incomingInvite) return;
-const from = incomingInvite.from;
-const roomId = incomingInvite.roomId;
-await db.ref("invites/" + profile.username.toLowerCase()).set(null);
-joinOnlineRoom(roomId, "b", from);
+  if (!incomingInvite) return;
+  const from = incomingInvite.from;
+  const roomId = incomingInvite.roomId;
+  await db.ref("invites/" + profile.username.toLowerCase()).set(null);
+  await db.ref("rooms/" + roomId).update({ accepted: true });
+  joinOnlineRoom(roomId, "b", from, true);
 };
-window.declineInvite = async function () {
-await db.ref("invites/" + profile.username.toLowerCase()).set(null);
-};
-function joinOnlineRoom(roomId, color, oppName) {
+
+function joinOnlineRoom(roomId, color, oppName, isAlreadyAccepted) {
   onlineRoomId = roomId;
+  onlineGameStarted = !!isAlreadyAccepted;
   setupMatch("online");
   playerColor = color;
   document.getElementById("topName").textContent = "🟢 " + formatPlayerTag(oppName) + " (Online)";
+  document.getElementById("statusTxt").textContent = onlineGameStarted ? "White's Turn" : "⏳ Waiting for " + formatPlayerTag(oppName) + " to accept...";
   renderBoard();
 
   db.ref("rooms/" + roomId).on("value", function (snap) {
     const data = snap.val();
     if (!data) return;
+    if (data.accepted && !onlineGameStarted) {
+      onlineGameStarted = true;
+      if (data.timeVal) document.getElementById("selTime").value = data.timeVal;
+      document.getElementById("statusTxt").textContent = "Match Started! White's Turn";
+      startClocks();
+    }
     if (data.resignedBy && data.resignedBy !== profile.username && matchInProgress) {
       finishMatch(formatPlayerTag(data.resignedBy) + " Resigned! You Win!", "win");
       return;
